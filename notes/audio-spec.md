@@ -59,7 +59,8 @@ For each line, the game first looks for a hero-specific file,
 | welcome | Welcome, {hero}! | a player joins |
 | needsFood | {hero} needs cookies, badly! | health drops below 200 |
 | aboutToDie | {hero} is about to die! | health drops below 100 |
-| shotFood | {hero} shot the cookies! | a player shoots food |
+| shotFood | {hero} shot the cookies! | a player shoots food (half the time) |
+| dontShootFood | Don't shoot the cookies! | a player shoots food (the other half; generic only) |
 | shotPotion | {hero} shot a potion! | a player shoots a potion |
 | continue | {hero}, will you continue? | a player dies with lives left |
 | levelStart | Let's see you get out of this one! | each level after the first |
@@ -67,7 +68,9 @@ For each line, the game first looks for a hero-specific file,
 | wallsToExits | All walls are now exits! | 8 minutes into a level |
 | gameOver | Game over. Merry Christmas! | everyone is out |
 
-Hero names for file names: `warrior`, `valkyrie`, `wizard`, `elf`.
+Hero names for file names: `warrior`, `valkyrie`, `wizard`, `elf` (`VOICE_HEROES` in `audio.ms`).
+At launch the game lists any `.wav` in `voice/` that matches no line and hero, and quits
+(exit status 1), so a misspelled file name is caught right away.
 The captions live in `VOICE_LINES` in `audio.ms`; edit them there to match the
 recordings.
 

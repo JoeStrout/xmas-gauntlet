@@ -1334,7 +1334,12 @@ Food.pickUp = function(player)
 end function
 Food.shot = function(shooter)
 	super.shot shooter
-	if shooter then audio.say "shotFood", shooter.hero.name
+	if not shooter then return
+	if rnd < 0.5 then
+		audio.say "shotFood", shooter.hero.name
+	else
+		audio.say "dontShootFood"
+	end if
 end function
 
 Treasure = new Item
@@ -1366,7 +1371,7 @@ Potion.shot = function(shooter)
 	// a shot potion goes off, but at reduced strength
 	super.shot shooter
 	if shooter then
-		audio.say "shotPotion", shooter.hero.name
+		audio.say "shotPotion", shooter.hero.name, config.SHOT_POTION_VOICE_DELAY
 		magicBlast max(1, shooter.hero.magic - config.SHOT_POTION_PENALTY), shooter
 	end if
 end function

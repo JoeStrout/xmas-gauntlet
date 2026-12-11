@@ -41,6 +41,7 @@ FIRST_LEVEL = 1
 MAGIC_MONSTER_LEVELS = [0, 1, 2, 3, 3]     // index = power
 MAGIC_GENERATOR_LEVELS = [0, 0, 1, 2, 3]
 SHOT_POTION_PENALTY = 2   // a shot potion goes off this much weaker (min power 1)
+SHOT_POTION_VOICE_DELAY = 0.7  // seconds; lets the magic sound die down first
 MAGIC_WEB_POWER = 2       // magic this strong or stronger clears spiderwebs on screen
 
 MUTANT_PILE_CHANCE = 0.1  // chance a dying Mutant Snow Goon leaves a new snow pile
