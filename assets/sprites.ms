@@ -25,8 +25,8 @@ dirIndex = function(dx, dy)
 end function
 
 HERO_NAMES = ["warrior", "valkyrie", "wizard", "elf"]
-ENEMY_NAMES = ["bug", "gremlin", "gingerbread", "grinch", "nutcracker"]
-GENERATOR_NAMES = ["trashPile", "gingerbreadHouse", "grinchCave", "toyChest"]
+ENEMY_NAMES = ["bug", "gremlin", "gingerbread", "grinch", "nutcracker", "snowgoon", "toysoldier"]
+GENERATOR_NAMES = ["trashPile", "gingerbreadHouse", "grinchCave", "toyChest", "snowPile", "toyFort"]
 ITEM_NAMES = ["food", "treasure", "key", "potion"]
 
 HERO_WALK_FRAMES = 3     // columns 0-2: walk cycle; column 3: attack pose
@@ -43,6 +43,10 @@ WALL_ROW = 1
 
 EFFECT_ROWS = {"poof":0, "magic":1}
 
+// Shots sheet: rows 0-3 are the heroes' shots (HERO_NAMES order); monsters'
+// missiles follow.
+ENEMY_SHOT_ROWS = {"musketBall":4, "snowball":5}
+
 // Each sheet: file (relative to the assets folder), columns, rows, and
 // cell size in pixels.
 sheets = {}
@@ -57,7 +61,7 @@ sheets.generators = {"file":"sprites/generators.png", "cols":3, "rows":GENERATOR
 // items: one cell each, in ITEM_NAMES order
 sheets.items = {"file":"sprites/items.png", "cols":ITEM_NAMES.len, "rows":1}
 // shots: one row per hero (HERO_NAMES order), SHOT_FRAMES of spin animation
-sheets.shots = {"file":"sprites/shots.png", "cols":SHOT_FRAMES, "rows":HERO_NAMES.len}
+sheets.shots = {"file":"sprites/shots.png", "cols":SHOT_FRAMES, "rows":HERO_NAMES.len + ENEMY_SHOT_ROWS.len}
 sheets.tiles = {"file":"sprites/tiles.png", "cols":16, "rows":2}
 sheets.effects = {"file":"sprites/effects.png", "cols":EFFECT_FRAMES, "rows":EFFECT_ROWS.len}
 for sh in sheets.values

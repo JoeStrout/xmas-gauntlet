@@ -111,6 +111,14 @@ save "hitWall", synth(0.06, function(t, u); return noise * 0.6 + square(t * 80) 
 s7 = Sweep.make(180, 50, @square)
 save "wallBreak", synth(0.45, function(t, u); return s7.sample(u) * 0.3 + noise * 0.7 * (1 - u); end function, 0.6)
 
+s8 = Sweep.make(900, 120, @square)
+save "musket", synth(0.25, function(t, u); return noise * (1 - u) * 0.8 + s8.sample(u) * 0.2 * (1 - u); end function, 0.6)
+
+s9 = Sweep.make(300, 700, @tri)
+save "throw", synth(0.18, function(t, u); return noise * 0.5 * sin(u * pi) + s9.sample(u) * 0.2; end function, 0.4)
+
+save "splat", synth(0.2, function(t, u); return noise * (1 - u) * (1 - u); end function, 0.5)
+
 s6 = Sweep.make(200, 2000, @tri)
 save "magic", synth(0.8, function(t, u); return s6.sample(u) * 0.6 + noise * 0.4 * u; end function, 0.6)
 

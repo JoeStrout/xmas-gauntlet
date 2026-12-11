@@ -35,6 +35,13 @@ MAX_ENEMIES = 200       // generators stop spawning at this many enemies
 ACTIVE_MARGIN = 64      // things this far (world units) outside the view still act
 
 FIRST_LEVEL = 1
+// Magic (potions), by power 1-4 (Warrior 1, Valkyrie 2, Elf 3, Wizard 4):
+// how many levels every monster and generator on screen loses.  Monsters
+// and generators are level 1-3, so 3 destroys anything.
+MAGIC_MONSTER_LEVELS = [0, 1, 2, 3, 3]     // index = power
+MAGIC_GENERATOR_LEVELS = [0, 0, 1, 2, 3]
+SHOT_POTION_PENALTY = 2   // a shot potion goes off this much weaker (min power 1)
+
 WALL_HITS = 3           // shots it takes to knock down a breakable wall
 
 // Gauntlet's safety valve, so a team that wasted its keys can't get stuck:

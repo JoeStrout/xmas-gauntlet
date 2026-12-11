@@ -29,7 +29,8 @@ This is a Christmas-themed Gauntlet clone, to be played by the family on Christm
 | Gingerbread man | gingerbread house | fast, weak |
 | Grinch | Grinch cave | slower, 2 HP per level, hits hard |
 | Nutcracker | toy chest | slow, 3 HP per level, armor absorbs 1 damage per hit |
-| Snow Goon | snow pile | TBD |
+| Snow Goon | snow pile (`S`; monster `s`) | lobber: keeps its distance, backs away from players who get close, and lobs snowballs that arc over walls and splash where the player was standing |
+| Toy Soldier | toy fort (`B`; monster `y`) | straight shooter: when lined up with a player (in one of the 8 directions), it stops, aims, and fires a musket ball. Walls stop musket balls. Also fights hand-to-hand |
 | Mutant Snow Goon | snow pile | TBD |
 | Exploding Snow Goon | snow pile | explodes when close to the player; AoE damage |
 | Christmas Spider | spider nest | occasionally drops sticky web which immobilizes player for a while |
@@ -58,7 +59,17 @@ Not implemented yet. Each one needs a map character, a stand-in sprite, and a so
 Attacks, as in Gauntlet:
 - **Fire:** hold to shoot in the facing direction. You stand still while firing, and the stick aims. At most 2 shots in flight per player; shots vanish at the screen edge.
 - **Melee:** walking into a monster fights it automatically.
-- **Magic:** uses a potion to damage every monster and generator on screen. Shooting a potion sets it off at half strength. Shooting food destroys it.
+- **Magic:** uses a potion to knock levels off every monster and generator on screen, ignoring armor. How much depends on the hero's magic power (`MAGIC_MONSTER_LEVELS` and `MAGIC_GENERATOR_LEVELS` in config.ms):
+
+  | Power | Hero | Monsters lose | Generators lose |
+  |---|---|---|---|
+  | 1 | Warrior | 1 level | nothing |
+  | 2 | Valkyrie | 2 levels (most die) | 1 level |
+  | 3 | Elf | all killed | 2 levels |
+  | 4 | Wizard | all killed | all destroyed |
+
+  Shooting a potion sets it off two power levels lower, but at least power 1. This table is modeled on fan descriptions of the arcade game; we couldn't find the original's exact numbers.
+- Shooting food destroys it.
 
 
 Movement and collision follow Gauntlet's grid algorithm (Ed Logg, GDC 2012 postmortem):

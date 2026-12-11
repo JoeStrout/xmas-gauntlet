@@ -349,10 +349,70 @@ drawNutcracker = function(dir, frame, c)
 	rect hx - 5, 5, 10, 1, gold
 end function
 
+drawSnowGoon = function(dir, frame, c)
+	v = sprites.dirVectors[dir]
+	bob = [0, -1, 1][frame]
+	ellipse 16, 29, 10, 3, shadow
+	circle 16, 23 + bob, 8, c          // bottom snowball
+	circle 16, 13 + bob, 6, c          // head
+	// stick arms; the throwing arm holds up a snowball
+	line 9, 21 + bob, 3, 15 + bob, 1, [110, 70, 35, 255]
+	line 23, 21 + bob, 28, 13 + bob - frame, 1, [110, 70, 35, 255]
+	circle 28, 12 + bob - frame, 2, white
+	if v[1] > -0.5 then
+		ex = 16 + v[0] * 2
+		// angry eyebrows, coal eyes, carrot nose
+		line ex - 4, 9 + bob, ex - 1, 11 + bob, 1, black
+		line ex + 4, 9 + bob, ex + 1, 11 + bob, 1, black
+		pixel ex - 2, 12 + bob, black
+		pixel ex + 2, 12 + bob, black
+		tri [ex, 14 + bob], [ex, 16 + bob], [ex + 4 + v[0] * 3, 15 + bob], [240, 130, 30, 255]
+		pixel 16, 21 + bob, black
+		pixel 16, 25 + bob, black
+	end if
+	// a battered top hat
+	rect 10, 6 + bob, 12, 2, [30, 30, 40, 255]
+	rect 12, 0 + bob, 8, 6, [30, 30, 40, 255]
+	rect 12, 4 + bob, 8, 1, [200, 30, 40, 255]
+end function
+
+drawToySoldier = function(dir, frame, c)
+	v = sprites.dirVectors[dir]
+	st = [0, 2, -2][frame]
+	ellipse 16, 30, 8, 2, shadow
+	rect 11, 21, 4, 8 + st, [235, 235, 235, 255]   // white trousers
+	rect 17, 21, 4, 8 - st, [235, 235, 235, 255]
+	facingAway = v[1] < -0.5
+	// musket, held pointing the way it faces
+	a = orient(16, 17, v, -2, 6)
+	b = orient(16, 17, v, 13, 6)
+	if facingAway then line a[0], a[1], b[0], b[1], 2, [100, 65, 30, 255]
+	rect 9, 11, 14, 11, c                          // coat
+	line 9, 11, 23, 21, 1, white                   // cross belts
+	line 23, 11, 9, 21, 1, white
+	if not facingAway then
+		line a[0], a[1], b[0], b[1], 2, [100, 65, 30, 255]
+		circle b[0], b[1], 1, gray
+	end if
+	hx = 16 + v[0] * 2
+	circle hx, 9, 4, skin
+	if v[1] > -0.5 then
+		pixel hx - 2 + v[0], 9, black
+		pixel hx + 2 + v[0], 9, black
+		circle hx - 3 + v[0], 11, 1, [240, 120, 130, 255]   // painted cheeks
+		circle hx + 3 + v[0], 11, 1, [240, 120, 130, 255]
+	end if
+	rect hx - 4, -1, 8, 8, [25, 25, 30, 255]       // tall shako
+	rect hx - 4, 5, 8, 1, gold
+	circle hx, -1, 2, [220, 30, 40, 255]           // plume
+end function
+
 enemyDrawers = {"bug":@drawBug, "gremlin":@drawGremlin, "gingerbread":@drawGingerbread,
-  "grinch":@drawGrinch, "nutcracker":@drawNutcracker}
+  "grinch":@drawGrinch, "nutcracker":@drawNutcracker, "snowgoon":@drawSnowGoon,
+  "toysoldier":@drawToySoldier}
 enemyColor = {"bug":[70, 150, 70, 255], "gremlin":[150, 90, 180, 255],
-  "gingerbread":[185, 115, 55, 255], "grinch":[120, 185, 50, 255], "nutcracker":[200, 25, 35, 255]}
+  "gingerbread":[185, 115, 55, 255], "grinch":[120, 185, 50, 255], "nutcracker":[200, 25, 35, 255],
+  "snowgoon":[245, 250, 255, 255], "toysoldier":[40, 80, 200, 255]}
 
 for name in sprites.ENEMY_NAMES
 	newSheet name
@@ -415,8 +475,29 @@ drawToyChest = function(f)
 	line 6, 6, 8, 0, 2, [200, 25, 35, 255]   // a nutcracker hat poking out
 end function
 
+drawSnowPile = function(f)
+	ellipse 16, 22, 15, 8, shade([200, 215, 235, 255], f)
+	circle 10, 17, 7, shade([225, 235, 250, 255], f)
+	circle 21, 18, 6, shade([215, 228, 245, 255], f)
+	circle 15, 11, 6, shade([240, 245, 255, 255], f)
+	line 20, 4, 23, 12, 1, [110, 70, 35, 255]      // a stick arm poking out
+	pixel 12, 10, black                            // and a lump of coal
+end function
+
+drawToyFort = function(f)
+	wall = shade([175, 150, 110, 255], f)
+	rect 3, 12, 26, 17, wall
+	for x in [3, 10, 17, 24]
+		rect x, 8, 5, 5, wall                      // battlements
+	end for
+	rect 13, 19, 6, 10, [40, 30, 25, 255]          // gate
+	line 16, 1, 16, 9, 1, [90, 60, 30, 255]        // flagpole
+	tri [16, 1], [16, 5], [23, 3], [40, 80, 200, 255]
+end function
+
 genDrawers = {"trashPile":@drawTrashPile, "gingerbreadHouse":@drawGingerbreadHouse,
-  "grinchCave":@drawGrinchCave, "toyChest":@drawToyChest}
+  "grinchCave":@drawGrinchCave, "toyChest":@drawToyChest, "snowPile":@drawSnowPile,
+  "toyFort":@drawToyFort}
 
 newSheet "generators"
 for row in range(0, sprites.GENERATOR_NAMES.len - 1)
@@ -498,6 +579,16 @@ for row in range(0, 3)
 			circle 16, 16, 2, heroColor.elf
 		end if
 	end for
+end for
+for frame in range(0, sprites.SHOT_FRAMES - 1)
+	setCell frame, sprites.ENEMY_SHOT_ROWS.musketBall   // a lead ball
+	circle 16, 16, 3, [70, 70, 80, 255]
+	pixel 15 + (frame % 2), 15, [200, 200, 210, 255]
+	setCell frame, sprites.ENEMY_SHOT_ROWS.snowball     // a tumbling snowball
+	circle 16, 16, 5, [245, 250, 255, 255]
+	a = frame * pi / 2
+	pixel 16 + cos(a) * 3, 16 + sin(a) * 3, [180, 200, 230, 255]
+	pixel 16 - cos(a) * 2, 16 - sin(a) * 2, [200, 215, 240, 255]
 end for
 saveSheet "shots"
 

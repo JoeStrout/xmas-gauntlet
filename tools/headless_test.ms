@@ -13,7 +13,7 @@ FRAMES = 8000
 SEED = 1
 VISUAL = false
 SHOT_DIR = "."
-SHOT_FRAMES = [5, 60, 250, 450, 950, 1250, 1510, 1525, 1560, 1700, 2176, 2186, 2199, 2205, 2230]
+SHOT_FRAMES = [5, 60, 250, 450, 950, 1250, 1510, 1525, 1560, 1700, 1730, 1760, 1790, 2176, 2186, 2199, 2205, 2230]
 positional = []
 args = shellArgs[1:]
 i = 0
@@ -299,6 +299,114 @@ wallTest = function(frame, g)
 	end if
 end function
 
+// Magic: for each power, blast a fresh set of level-3 monsters and
+// generators (stand-ins off the real lists), and check the levels left.
+magicTest = function(g)
+	cx = g.camX + config.WORLD_VIEW_W / 2
+	cy = g.camY + config.WORLD_VIEW_H / 2
+	saveE = g.enemies
+	saveG = g.generators
+	// expected levels left after a blast, by power: [bug, grinch, nutcracker], generator
+	print "  magic test (levels left after a blast, from level 3):"
+	for power in range(1, 4)
+		g.enemies = []
+		for kind in [actors.Bug, actors.Grinch, actors.Nutcracker]
+			e = (new kind).init(cx, cy)
+			e.setLevel 3
+			g.enemies.push e
+		end for
+		gen = (new actors.TrashPile).init(cx, cy)
+		gen.setLevel 3
+		gen.col = -5; gen.rowInMap = -5     // (off the map, so dying leaves no hole)
+		g.generators = [gen]
+		actors.magicBlast power, null
+		got = []
+		for e in g.enemies
+			if e.dead then got.push 0 else got.push e.level
+		end for
+		genLeft = gen.level
+		if gen.dead then genLeft = 0
+		wantE = 3 - config.MAGIC_MONSTER_LEVELS[power]
+		wantG = 3 - config.MAGIC_GENERATOR_LEVELS[power]
+		print "    power " + power + ": monsters " + got + ", generator " + genLeft
+		for v in got
+			if v != max(0, wantE) then fail 6400, "magic power " + power + " left a monster at level " + v
+		end for
+		if genLeft != max(0, wantG) then fail 6400, "magic power " + power + " left a generator at level " + genLeft
+	end for
+	g.enemies = saveE
+	g.generators = saveG
+end function
+
+// Ranged attackers: put a Toy Soldier, then a Snow Goon, five tiles from a
+// hero along a clear line, run just that monster and its missiles, and
+// check the hero gets hurt.
+rangedTest = function(g)
+	T = config.TILE
+	lv = g.level
+	for kind in [actors.ToySoldier, actors.SnowGoon]
+		name = "Toy Soldier"
+		if kind == actors.SnowGoon then name = "Snow Goon"
+		spot = null
+		for p in g.players
+			if p.state != "alive" or spot then continue
+			pc = floor(p.x / T)
+			pr = floor(p.y / T)
+			for d in [[1, 0], [-1, 0], [0, 1], [0, -1]]
+				ok = true
+				for i in range(1, 5)
+					if lv.tile(pc + d[0] * i, pr + d[1] * i) != "." then ok = false
+				end for
+				x = (pc + d[0] * 5 + 0.5) * T
+				y = (pr + d[1] * 5 + 0.5) * T
+				if ok and g.spotIsFree(x, y) and g.inView(x, y, 0) then
+					spot = [x, y]
+					hero = p
+					// line the hero up exactly with the cell center, too
+					hero.releaseCells
+					hero.place (pc + 0.5) * T, (pr + 0.5) * T
+					break
+				end if
+			end for
+		end for
+		if spot == null then
+			print "  ranged test: no clear line for a " + name
+			continue
+		end if
+		// set the other heroes aside, so the monster targets this one
+		asideStates = {}
+		for q in g.players
+			if q != hero then
+				asideStates[q.heroIndex] = q.state
+				q.state = "exited"
+			end if
+		end for
+		m = (new kind).init(spot[0], spot[1])
+		m.setLevel 1
+		m.reload = 0.5
+		m.claimCells
+		saveShots = g.shots
+		g.shots = []
+		before = hero.health
+		fired = 0
+		for i in range(1, 240)
+			m.update 1/60
+			for s in g.shots
+				if not s.dead then s.update 1/60
+			end for
+			if g.shots.len > fired then fired = g.shots.len
+			if hero.health < before then break
+		end for
+		print "  ranged test: " + name + " " + round(sqrt((m.x - hero.x)^2 + (m.y - hero.y)^2)) + " px away fired " + fired + "; " + hero.hero.name + " health " + round(before) + " -> " + round(hero.health)
+		if hero.health >= before then fail 6450, name + " never hurt the hero"
+		m.releaseCells
+		g.shots = saveShots
+		for q in g.players
+			if asideStates.hasIndex(q.heroIndex) then q.state = asideStates[q.heroIndex]
+		end for
+	end for
+end function
+
 // Fast-forward the level clock to check the doors-open and walls-become-exits
 // safety valve.
 countTiles = function(g, t)
@@ -418,6 +526,8 @@ globals.testDriver = function(frame)
 			p.health = 1
 		end for
 	end if
+	if frame == 6400 and g.state == "playing" then magicTest g
+	if frame == 6450 and g.state == "playing" then rangedTest g
 	if frame == 6500 and g.state == "playing" then stressTest g
 	if frame == 900 and g.players then
 		g.players[0].potions = 3

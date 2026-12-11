@@ -594,6 +594,141 @@ Nutcracker.attackRate = 0.8
 Nutcracker.points = 40
 Nutcracker.animRate = 5
 
+//----------------------------------------------------------------------
+// Monsters that attack from a distance.
+
+// Toy Soldier: a straight shooter (like Gauntlet's demons).  It marches
+// toward the nearest player like any monster, but whenever it's lined up
+// with one (along one of the 8 directions) and its musket is loaded, it
+// stops, aims, and fires a musket ball.  Walls stop musket balls, so
+// stepping out of line or behind a wall is the defense.  It also fights
+// hand-to-hand when adjacent.
+ToySoldier = new Enemy
+ToySoldier.sprite = "toysoldier"
+ToySoldier.speed = 75
+ToySoldier.damage = 4
+ToySoldier.attackRate = 0.7
+ToySoldier.points = 30
+ToySoldier.animRate = 6
+ToySoldier.shotDamage = 8        // per musket ball, at level 1
+ToySoldier.shotSpeed = 240
+ToySoldier.reloadTime = 0.8      // seconds between shots (randomized a bit)
+ToySoldier.aimTime = 0.12        // stands still this long before firing
+ToySoldier.range = 600           // won't shoot at players farther than this (about a screen)
+ToySoldier.lineTolerance = 8     // how close to a line counts as lined up
+ToySoldier.reload = 1
+ToySoldier.aiming = 0
+ToySoldier.aimDir = 4
+
+ToySoldier.update = function(dt)
+	self.reload -= dt
+	if self.aiming > 0 then
+		// standing still, taking aim
+		self.phase += dt
+		self.attackTimer -= dt
+		self.aiming -= dt
+		if self.aiming <= 0 then self.fire
+		return
+	end if
+	target = game.nearestPlayer(self.x, self.y)
+	if target and self.reload <= 0 and game.inView(self.x, self.y, 0) then
+		dx = target.x - self.x
+		dy = target.y - self.y
+		dist = sqrt(dx * dx + dy * dy)
+		reach = self.body + target.body + 6
+		tol = self.lineTolerance
+		lined = abs(dx) < tol or abs(dy) < tol or abs(abs(dx) - abs(dy)) < tol
+		if lined and dist > reach * 1.5 and dist < self.range then
+			self.aimDir = sprites.dirIndex(dx, dy)
+			self.dir = self.aimDir
+			self.aiming = self.aimTime
+			return
+		end if
+	end if
+	super.update dt
+end function
+
+ToySoldier.fire = function
+	self.reload = self.reloadTime * (0.8 + rnd * 0.4)
+	v = sprites.dirVectors[self.aimDir]
+	b = (new MusketBall).init(self.x + v[0] * 10, self.y + v[1] * 10 - 6)
+	b.vx = v[0] * self.shotSpeed
+	b.vy = v[1] * self.shotSpeed
+	b.damage = self.shotDamage * (1 + (self.level - 1) * 0.5)
+	game.shots.push b
+	audio.playAt "musket", self.x, 0.6
+end function
+
+// Snow Goon: a lobber (like Gauntlet's lobbers).  It keeps its distance:
+// it closes in until a player is within throwing range, backs away from
+// anyone who gets too close, and lobs snowballs in an arc that sails over
+// walls and lands where the player was standing when it threw.
+SnowGoon = new Enemy
+SnowGoon.sprite = "snowgoon"
+SnowGoon.speed = 60
+SnowGoon.damage = 3
+SnowGoon.points = 20
+SnowGoon.animRate = 6
+SnowGoon.shotDamage = 8          // per snowball, at level 1
+SnowGoon.throwTime = 2.0         // seconds between throws (randomized a bit)
+SnowGoon.throwRange = 260        // throws at players this close or closer...
+SnowGoon.keepAway = 100          // ...but retreats from those closer than this
+SnowGoon.reload = 1
+
+SnowGoon.update = function(dt)
+	self.phase += dt
+	self.attackTimer -= dt
+	self.reload -= dt
+	target = game.nearestPlayer(self.x, self.y)
+	if target == null then return
+	dx = target.x - self.x
+	dy = target.y - self.y
+	dist = sqrt(dx * dx + dy * dy)
+	angle = atan(dy, dx) / (pi / 4) + 2     // compass direction, 0-8 (fractional)
+	toward = (round(angle) + 8) % 8
+	side = 1
+	if angle - round(angle) < 0 then side = -1
+	// cornered?  then fight
+	reach = self.body + target.body + 6
+	if abs(dx) < reach and abs(dy) < reach then
+		self.faceToward toward, dt
+		if self.attackTimer <= 0 then
+			self.attack target
+			self.attackTimer = self.attackRate
+		end if
+		return
+	end if
+	if dist <= self.throwRange and self.reload <= 0 and game.inView(self.x, self.y, 0) then
+		self.throwAt target
+	end if
+	if dist < self.keepAway then
+		moved = self.move((toward + 4) % 8, side, dt)    // back off
+		if moved == null then moved = toward              // (stuck: face them)
+		self.faceToward moved, dt
+	else if dist > self.throwRange * 0.8 then
+		moved = self.move(toward, side, dt)
+		if moved == null then moved = toward
+		self.faceToward moved, dt
+	else
+		self.faceToward toward, dt                        // hold position
+	end if
+end function
+
+SnowGoon.throwAt = function(target)
+	self.reload = self.throwTime * (0.8 + rnd * 0.4)
+	s = (new Snowball).init(self.x, self.y - 10)
+	s.fromX = s.x
+	s.fromY = s.y
+	s.toX = target.x
+	s.toY = target.y
+	dist = sqrt((s.toX - s.x) ^ 2 + (s.toY - s.y) ^ 2)
+	s.flightTime = 0.5 + dist / 400
+	s.peak = 20 + dist / 6
+	s.damage = self.shotDamage * (1 + (self.level - 1) * 0.5)
+	game.shots.push s
+	audio.playAt "throw", self.x, 0.5
+end function
+
 //======================================================================
 // Generators: destructible spawners that sit on a tile (marked "G" in the
 // level's tile map, so it's solid).  Like enemies, their level drops as
@@ -683,6 +818,18 @@ ToyChest.interval = 5
 ToyChest.hpPerLevel = 5
 ToyChest.points = 100
 
+SnowPile = new Generator
+SnowPile.row = sprites.GENERATOR_NAMES.indexOf("snowPile")
+SnowPile.spawnKind = SnowGoon
+SnowPile.interval = 4
+
+ToyFort = new Generator
+ToyFort.row = sprites.GENERATOR_NAMES.indexOf("toyFort")
+ToyFort.spawnKind = ToySoldier
+ToyFort.interval = 4.5
+ToyFort.hpPerLevel = 4
+ToyFort.points = 80
+
 //======================================================================
 // Shots
 //======================================================================
@@ -756,6 +903,76 @@ Shot.draw = function
 	sprites.draw "shots", frame, self.row, self.x, self.y
 end function
 
+//----------------------------------------------------------------------
+// Monsters' missiles.  They live in game.shots alongside the heroes' shots,
+// but only ever hurt players.
+
+// A musket ball flies straight until it hits a player, a wall (of any
+// kind, including doors and generators), or the edge of the screen.
+MusketBall = new Actor
+MusketBall.radius = 4
+MusketBall.vx = 0
+MusketBall.vy = 0
+MusketBall.damage = 10
+MusketBall.age = 0
+MusketBall.update = function(dt)
+	self.age += dt
+	self.x += self.vx * dt
+	self.y += self.vy * dt
+	if game.level.isSolid(floor(self.x / T), floor(self.y / T)) or not game.inView(self.x, self.y, 0) then
+		self.dead = true
+		return
+	end if
+	for p in game.players
+		if p.state != "alive" then continue
+		reach = p.body + self.radius
+		if abs(p.x - self.x) < reach and abs(p.y - self.y) < reach then
+			p.takeDamage self.damage
+			self.dead = true
+			return
+		end if
+	end for
+end function
+MusketBall.draw = function
+	frame = floor(self.age * 20) % sprites.SHOT_FRAMES
+	sprites.draw "shots", frame, sprites.ENEMY_SHOT_ROWS.musketBall, self.x, self.y
+end function
+
+// A snowball flies in an arc (over walls, monsters, anything) from the
+// thrower to a spot on the ground, and splashes everyone near where it lands.
+Snowball = new Actor
+Snowball.fromX = 0
+Snowball.fromY = 0
+Snowball.toX = 0
+Snowball.toY = 0
+Snowball.flightTime = 1
+Snowball.peak = 30
+Snowball.age = 0
+Snowball.damage = 8
+Snowball.splash = 18     // hits players whose box is within this of the landing spot
+Snowball.height = 0
+Snowball.update = function(dt)
+	self.age += dt
+	u = min(1, self.age / self.flightTime)
+	self.x = self.fromX + (self.toX - self.fromX) * u
+	self.y = self.fromY + (self.toY - self.fromY) * u
+	self.height = 4 * self.peak * u * (1 - u)
+	if u < 1 then return
+	self.dead = true
+	for p in game.players
+		if p.state != "alive" then continue
+		reach = p.body + self.splash
+		if abs(p.x - self.x) < reach and abs(p.y - self.y) < reach then p.takeDamage self.damage
+	end for
+	addPoof self.x, self.y
+	audio.playAt "splat", self.x, 0.6
+end function
+Snowball.draw = function
+	raylib.DrawEllipse self.x, self.y + 2, 5, 2, [0, 0, 0, 90]   // shadow on the ground
+	frame = floor(self.age * 12) % sprites.SHOT_FRAMES
+	sprites.draw "shots", frame, sprites.ENEMY_SHOT_ROWS.snowball, self.x, self.y - self.height
+end function
+
 //======================================================================
 // Items
 //======================================================================
@@ -821,25 +1038,41 @@ Potion.shot = function(shooter)
 	super.shot shooter
 	if shooter then
 		audio.say "shotPotion", shooter.hero.name
-		magicBlast shooter.hero.magic / 2, shooter
+		magicBlast max(1, shooter.hero.magic - config.SHOT_POTION_PENALTY), shooter
 	end if
 end function
 
 //======================================================================
-// Magic: damages every enemy and generator on screen
+// Magic: knocks levels off every enemy and generator on screen (see config)
 //======================================================================
 magicBlast = function(power, user)
 	audio.play "magic"
 	game.flash = 0.4
+	power = raylib.Clamp(round(power), 1, 4)
+	monsterLevels = config.MAGIC_MONSTER_LEVELS[power]
+	genLevels = config.MAGIC_GENERATOR_LEVELS[power]
 	for e in game.enemies
 		if e.dead or not game.inView(e.x, e.y, 0) then continue
 		addSparkle e.x, e.y
-		e.hit power * 3, user
+		knockLevels e, monsterLevels, user
 	end for
 	for g in game.generators
 		if g.dead or not game.inView(g.x, g.y, 0) then continue
-		g.hit power, user
+		if genLevels then addSparkle g.x, g.y
+		knockLevels g, genLevels, user
 	end for
+end function
+
+// Take n levels off a monster or generator (destroying it if that's all
+// it has), ignoring armor.
+knockLevels = function(target, n, user)
+	if n <= 0 then return
+	newLevel = target.level - n
+	damage = target.hp
+	if newLevel > 0 then damage = target.hp - newLevel * target.hpPerLevel
+	if damage <= 0 then return
+	if target isa Enemy then damage += target.armor   // magic ignores armor
+	target.hit damage, user
 end function
 
 //======================================================================
@@ -902,7 +1135,8 @@ end function
 //======================================================================
 kinds = {"Bug":Bug, "Gremlin":Gremlin, "Gingerbread":Gingerbread, "Grinch":Grinch,
   "Nutcracker":Nutcracker, "TrashPile":TrashPile, "GingerbreadHouse":GingerbreadHouse,
-  "GrinchCave":GrinchCave, "ToyChest":ToyChest, "Food":Food, "Treasure":Treasure,
+  "GrinchCave":GrinchCave, "ToyChest":ToyChest, "SnowGoon":SnowGoon, "ToySoldier":ToySoldier,
+  "SnowPile":SnowPile, "ToyFort":ToyFort, "Food":Food, "Treasure":Treasure,
   "Key":Key, "Potion":Potion}
 
 // Make the object for a level spawn point, and add it to the right list.

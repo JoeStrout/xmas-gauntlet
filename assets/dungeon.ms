@@ -25,16 +25,21 @@ defaultLegend.m = ["Gremlin", 1]
 defaultLegend.g = ["Gingerbread", 1]
 defaultLegend.r = ["Grinch", 1]
 defaultLegend.n = ["Nutcracker", 1]
+defaultLegend.s = ["SnowGoon", 1]
+defaultLegend.y = ["ToySoldier", 1]
 defaultLegend.T = ["TrashPile", 1]
 defaultLegend.H = ["GingerbreadHouse", 1]
 defaultLegend.C = ["GrinchCave", 1]
 defaultLegend.N = ["ToyChest", 1]
+defaultLegend.S = ["SnowPile", 1]
+defaultLegend.B = ["ToyFort", 1]
 defaultLegend.F = ["Food", 1]
 defaultLegend["$"] = ["Treasure", 1]
 defaultLegend.K = ["Key", 1]
 defaultLegend.P = ["Potion", 1]
 
-GENERATOR_KINDS = {"TrashPile":1, "GingerbreadHouse":1, "GrinchCave":1, "ToyChest":1}
+GENERATOR_KINDS = {"TrashPile":1, "GingerbreadHouse":1, "GrinchCave":1, "ToyChest":1,
+  "SnowPile":1, "ToyFort":1}
 
 Level = {}
 Level.name = ""

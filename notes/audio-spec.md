@@ -17,6 +17,9 @@ them with a real sound of the same name.
 | generatorDie | a generator is destroyed |
 | hitWall | a shot hits a breakable wall |
 | wallBreak | a breakable wall falls |
+| musket | a Toy Soldier fires |
+| throw | a Snow Goon throws a snowball |
+| splat | a snowball lands |
 | playerHurt | a player takes damage |
 | playerDie | a player's health runs out |
 | food | cookies & milk picked up |

@@ -28,10 +28,10 @@ same thing for artists. If the two disagree, `sprites.ms` wins.
 | File | Size | Layout |
 |------|------|--------|
 | `warrior.png`, `valkyrie.png`, `wizard.png`, `elf.png` | 192 × 384 (48 px cells) | 8 rows (directions) × 4 columns: walk frames 0–2, then an attack pose |
-| `bug.png`, `gremlin.png`, `gingerbread.png`, `grinch.png`, `nutcracker.png` | 432 × 384 (48 px cells) | 8 rows (directions) × 9 columns: 3 walk frames for monster level 1, then 3 for level 2, then 3 for level 3 |
-| `generators.png` | 96 × 128 | one row per generator: trash pile, gingerbread house, Grinch cave, toy chest; columns are levels 1, 2, 3 |
+| `bug.png`, `gremlin.png`, `gingerbread.png`, `grinch.png`, `nutcracker.png`, `snowgoon.png`, `toysoldier.png` | 432 × 384 (48 px cells) | 8 rows (directions) × 9 columns: 3 walk frames for monster level 1, then 3 for level 2, then 3 for level 3 |
+| `generators.png` | 96 × 192 | one row per generator: trash pile, gingerbread house, Grinch cave, toy chest, snow pile, toy fort; columns are levels 1, 2, 3 |
 | `items.png` | 128 × 32 | food (cookies & milk), treasure (present), key (candy cane), potion |
-| `shots.png` | 128 × 128 | one row per hero (Warrior, Valkyrie, Wizard, Elf); 4 frames of spin animation |
+| `shots.png` | 128 × 192 | rows 0–3: one per hero (Warrior, Valkyrie, Wizard, Elf); row 4: Toy Soldier's musket ball; row 5: Snow Goon's snowball. 4 frames of spin animation each |
 | `tiles.png` | 512 × 64 | row 0: floor variants 0–3, door, exit, breakable wall (shown as a cracked ice block); row 1: 16 wall pieces (see below) |
 | `effects.png` | 128 × 64 | row 0: "poof" (hit/death), 4 frames; row 1: magic sparkle, 4 frames |
 
