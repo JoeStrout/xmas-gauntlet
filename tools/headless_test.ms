@@ -1,0 +1,306 @@
+// headless_test.ms: runs the game with no window, by replacing raylib's
+// window, drawing, and input calls with stubs, and feeding it scripted and
+// random keyboard input.  Catches runtime errors in game logic and reports
+// how long the game logic takes per frame.
+//
+// Run from the project folder:
+//     ./raylib-miniscript tools/headless_test.ms [frames] [seed] [--visual DIR]
+//
+// With --visual, the game opens a real window and draws normally (input is
+// still scripted), and saves the canvas as PNGs into DIR at SHOT_FRAMES.
+
+FRAMES = 8000
+SEED = 1
+VISUAL = false
+SHOT_DIR = "."
+SHOT_FRAMES = [5, 60, 250, 450, 950, 1250, 1510, 1525, 1560, 1700]
+positional = []
+args = shellArgs[1:]
+i = 0
+while i < args.len
+	if args[i] == "--visual" then
+		VISUAL = true
+		if i + 1 < args.len then SHOT_DIR = args[i + 1]
+		i += 1
+	else
+		positional.push args[i]
+	end if
+	i += 1
+end while
+if positional.len > 0 then FRAMES = positional[0].val
+if positional.len > 1 then SEED = positional[1].val
+rnd -SEED
+
+//----------------------------------------------------------------------
+// Stub out raylib
+
+stub = function(a=0, b=0, c=0, d=0, e=0, f=0, g=0, h=0, i=0, j=0)
+end function
+
+stubGraphics = function
+	for k in raylib.indexes
+		if k isa string and (k.indexOf("Draw") == 0 or k.indexOf("Begin") == 0 or k.indexOf("End") == 0) then
+			raylib[k] = @stub
+		end if
+	end for
+	for k in ["InitWindow", "SetConfigFlags", "SetExitKey", "SetTargetFPS",
+	  "ToggleBorderlessWindowed", "ToggleFullscreen", "ClearBackground", "SetTextureFilter"]
+		raylib[k] = @stub
+	end for
+
+	raylib.LoadTexture = function(path)
+		if not file.exists(path) then print "MISSING TEXTURE: " + path
+		return {"width":32, "height":32, "path":path}
+	end function
+	raylib.LoadRenderTexture = function(w, h)
+		return {"texture":{"width":w, "height":h}}
+	end function
+end function
+
+if not VISUAL then stubGraphics
+
+frameNum = 0
+raylib.GetFrameTime = function; return 1/60; end function
+raylib.GetTime = function; return frameNum / 60; end function
+if not VISUAL then
+	raylib.GetScreenWidth = function; return 1600; end function
+	raylib.GetScreenHeight = function; return 900; end function
+	raylib.WindowShouldClose = function; return false; end function
+	raylib.MeasureText = function(s, size); return s.len * size * 0.6; end function
+end if
+
+saveShot = function(frame)
+	img = raylib.LoadImageFromTexture(canvas.texture)
+	raylib.ImageFlipVertical img
+	path = file.child(SHOT_DIR, "shot_" + ("0000" + frame)[-5:] + ".png")
+	raylib.ExportImage img, path
+	raylib.UnloadImage img
+	print "Saved " + path
+end function
+raylib.IsGamepadAvailable = function(i); return false; end function
+
+keysDown = {}
+keysPressed = {}
+raylib.IsKeyDown = function(k); return keysDown.hasIndex(k); end function
+raylib.IsKeyPressed = function(k); return keysPressed.hasIndex(k); end function
+
+press = function(k)
+	keysPressed[k] = 1
+end function
+
+//----------------------------------------------------------------------
+// The test script
+
+heroKeys = null   // filled in on the first frame, from input.keySets
+startTime = 0
+lastReport = 0
+
+report = function(frame)
+	g = globals.game
+	s = "frame " + frame + ": " + g.state
+	if g.level then s += " L" + g.levelNum + " lives=" + g.lives
+	s += " enemies=" + g.enemies.len + " gens=" + g.generators.len + " shots=" + g.shots.len
+	print s
+	for p in g.players
+		print "    " + p.hero.name + " " + p.state + " hp=" + floor(p.health) + " score=" + p.score +
+		  " keys=" + p.keys + " potions=" + p.potions + " at " + floor(p.x) + "," + floor(p.y)
+	end for
+	caption = audio.caption
+	if caption then print "    caption: " + caption
+end function
+
+randomInput = function(frame)
+	// every 20 frames, each hero picks a new random stick direction and fire state
+	if frame % 20 != 0 then return
+	for ks in heroKeys
+		for k in [ks.up, ks.down, ks.left, ks.right, ks.fire]
+			keysDown.remove k
+		end for
+		dirKey = [ks.up, ks.down, ks.left, ks.right][floor(rnd * 4)]
+		keysDown[dirKey] = 1
+		if rnd < 0.3 then
+			keysDown[ks.fire] = 1
+			press ks.fire
+		end if
+		if rnd < 0.05 then press ks.magic
+	end for
+end function
+
+// Find the center of an exit tile in the current level.
+exitSpot = function(g)
+	for row in range(0, g.level.rows - 1)
+		for col in range(0, g.level.cols - 1)
+			if g.level.tile(col, row) == "X" then return [(col + 0.5) * config.TILE, (row + 0.5) * config.TILE]
+		end for
+	end for
+	return null
+end function
+
+// Move all living players to open spots near the exit.
+gatherNearExit = function(g)
+	ex = exitSpot(g)
+	for p in g.players
+		if p.state != "alive" then continue
+		p.releaseCells
+		spot = g.level.openSpotNear(ex[0], ex[1], @g.spotIsFree)
+		p.place spot[0], spot[1]
+	end for
+	g.updateCamera
+end function
+
+// Put living players onto the exit (just the first one, or all of them).
+sendToExit = function(g, justOne)
+	ex = exitSpot(g)
+	for p in g.players
+		if p.state != "alive" then continue
+		p.place ex[0], ex[1]
+		if justOne then
+			print "  " + p.hero.name + " steps onto the exit"
+			return
+		end if
+	end for
+	print "  everyone steps onto the exit"
+end function
+
+exitTest = function(frame, g)
+	if frame == 1490 then gatherNearExit g
+	if frame == 1500 then sendToExit g, true
+	if frame == 1580 then
+		// one player has exited, but the level should NOT have advanced
+		states = []
+		for p in g.players
+			states.push p.hero.name + ":" + p.state
+		end for
+		print "  after one exit: level " + g.levelNum + " " + states.join(" ")
+		if g.levelNum != 1 then print "  FAIL: level advanced when only one player exited"
+	end if
+	if frame == 1600 then sendToExit g, false
+	if frame == 1700 then
+		print "  after all exited: level " + g.levelNum
+		if g.levelNum != 2 then print "  FAIL: level did not advance after everyone exited"
+	end if
+end function
+
+// Check the occupancy grid's promises: no two collision boxes overlap,
+// no box overlaps a wall, and every claim in the grid belongs to its holder.
+violations = 0
+checkGrid = function(g, frame)
+	movers = []
+	for p in g.players
+		if p.state == "alive" then movers.push p
+	end for
+	for e in g.enemies
+		if not e.dead then movers.push e
+	end for
+	T = config.TILE
+	for i in range(0, movers.len - 1, 1)
+		a = movers[i]
+		h = a.body
+		// box must not touch walls, and each covered cell must be held by a
+		for row in range(floor((a.y - h) / T), floor((a.y + h - 0.001) / T))
+			for col in range(floor((a.x - h) / T), floor((a.x + h - 0.001) / T))
+				if g.level.isSolid(col, row) then fail frame, "box in wall: " + a.x + "," + a.y
+				who = g.occupant(col, row)
+				if who == null or who.id != a.id then fail frame, "unclaimed cell under actor " + a.id
+			end for
+		end for
+		for j in range(i + 1, movers.len - 1, 1)
+			b = movers[j]
+			if abs(a.x - b.x) < a.body + b.body - 0.01 and abs(a.y - b.y) < a.body + b.body - 0.01 then
+				fail frame, "overlap between actors " + a.id + " and " + b.id
+			end if
+		end for
+	end for
+	// every occupied cell is held by a live mover who covers it
+	ids = {}
+	for m in movers
+		ids[m.id] = 1
+	end for
+	for who in g.occ
+		if who != null and not ids.hasIndex(who.id) then fail frame, "stale claim by actor " + who.id
+	end for
+end function
+
+fail = function(frame, msg)
+	globals.violations += 1
+	if violations <= 10 then print "  GRID VIOLATION at frame " + frame + ": " + msg
+end function
+
+// Surround the first player with a horde, to measure the worst case.
+stressTest = function(g)
+	p = g.players[0]
+	n = 0
+	for i in range(1, 3000)
+		x = g.camX + rnd * config.WORLD_VIEW_W
+		y = g.camY + rnd * config.WORLD_VIEW_H
+		e = (new actors.Bug).init(x, y).setLevel(3)
+		if e.blockerAt(x, y) != null then continue
+		e.claimCells
+		g.enemies.push e
+		n += 1
+		if n >= 150 then break
+	end for
+	print "STRESS TEST: added " + n + " bugs on screen"
+	globals.stressStart = time
+	globals.stressFrame = frameNum
+end function
+
+globals.testDriver = function(frame)
+	globals.frameNum = frame
+	globals.keysPressed = {}
+	if frame == 0 then
+		globals.heroKeys = input.keySets
+		globals.startTime = time
+	end if
+	g = globals.game
+	if frame == 10 then press heroKeys[0].fire      // Warrior joins (starts the game)
+	if frame == 20 then press heroKeys[1].fire      // Valkyrie joins
+	if frame >= 30 and frame < 200 then keysDown[heroKeys[0].right] = 1
+	if frame == 200 then keysDown.remove heroKeys[0].right
+	if frame >= 200 and frame < 300 then keysDown[heroKeys[0].fire] = 1
+	if frame == 300 then keysDown.remove heroKeys[0].fire
+	if frame == 400 then
+		press heroKeys[2].fire    // Wizard and Elf join
+		press heroKeys[3].fire
+	end if
+	quiet = (frame >= 5000 and frame < 5800) or (frame >= 1480 and frame <= 1700)
+	if frame > 400 and not quiet then randomInput frame
+	if frame == 5000 then
+		keysDown = {}
+		for p in g.players
+			p.health = 1
+		end for
+	end if
+	if frame == 6500 and g.state == "playing" then stressTest g
+	if frame == 900 and g.players then
+		g.players[0].potions = 3
+		g.players[0].keys = 2
+	end if
+	if frame == 1200 and g.players then g.players[0].health = 1   // force a death...
+	if frame == 1300 and g.players then press heroKeys[g.players[0].heroIndex].fire  // ...and continue
+	if frame >= 1490 and frame <= 1700 then exitTest frame, g
+	if frame == 2000 and g.players then g.players[-1].health = 1 // a death with no continue
+	if frame == 3000 or frame == 4000 then sendToExit g, false   // (4000 wraps back to level 1)
+	if frame % 500 == 0 then report frame
+	if frame % 50 == 25 and g.state == "playing" and g.level then checkGrid g, frame
+	if VISUAL and SHOT_FRAMES.indexOf(frame) != null then saveShot frame
+	if frame == 6800 and globals.hasIndex("stressStart") then
+		print "Stress: " + round((time - stressStart) / (frame - stressFrame) * 1000, 2) + " ms/frame with " + g.enemies.len + " enemies"
+	end if
+	if g.state == "title" and frame > 30 and frame % 100 == 50 then press heroKeys[0].fire  // rejoin after game over
+	if frame >= FRAMES then
+		report frame
+		elapsed = time - startTime
+		print "Grid violations: " + violations
+		print "Ran " + frame + " frames in " + round(elapsed, 2) + " s: " +
+		  round(elapsed / frame * 1000, 2) + " ms/frame (logic only, drawing stubbed)"
+		return true
+	end if
+	return false
+end function
+
+//----------------------------------------------------------------------
+HIGH_SCORE_FILE = file.child(env.TMPDIR, "xmas-gauntlet-test-scores.txt")
+if file.exists(HIGH_SCORE_FILE) then file.delete HIGH_SCORE_FILE
+env.MS_IMPORT_PATH = env.MS_IMPORT_PATH + ":" + file.child(file.curdir, "assets")
+run "assets/main.ms"

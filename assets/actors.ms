@@ -1,0 +1,903 @@
+// actors.ms: everything that moves or can be touched in the dungeon:
+// players, enemies, generators, shots, items, and visual effects.
+//
+// These functions refer to the global `game` map (defined in main.ms) for
+// the current level, the lists of actors, the camera, and the occupancy grid.
+
+T = config.TILE
+nextId = 0
+
+newId = function
+	outer.nextId += 1
+	return nextId
+end function
+
+white = [255, 255, 255, 255]
+
+//======================================================================
+// Actor: base class
+//======================================================================
+Actor = {}
+Actor.id = 0
+Actor.x = 0
+Actor.y = 0
+Actor.radius = 12
+Actor.dead = false
+
+Actor.init = function(x, y)
+	self.id = newId
+	self.x = x
+	self.y = y
+	return self
+end function
+
+Actor.update = function(dt); end function
+Actor.draw = function; end function
+
+//----------------------------------------------------------------------
+// Movement and collision, after Gauntlet's grid algorithm (see Ed Logg's
+// GDC 2012 postmortem): the map is a grid of TILE-sized cells; walls are
+// part of the grid; every player and monster holds a claim on each cell its
+// collision box overlaps (1 to 4 cells).  To move, the box must fit in cells
+// that are not walls and not claimed by anyone else -- a diagonal step enters
+// at most 3 new cells.  Claims change as the box crosses cell boundaries.
+// The box (BODY_HALF each way) is smaller than a cell, while character
+// sprites are bigger than one, so crowds pack together and overlap a bit.
+
+Actor.body = config.BODY_HALF
+Actor.claims = null    // list of [col, row] cells held, or null if none
+
+// What would stop us from standing at (x, y)?  Returns null if nothing,
+// "wall" for a wall (or door, or generator), or the actor holding a cell.
+Actor.blockerAt = function(x, y)
+	h = self.body
+	c0 = floor((x - h) / T)
+	c1 = floor((x + h - 0.001) / T)
+	r0 = floor((y - h) / T)
+	r1 = floor((y + h - 0.001) / T)
+	lv = game.level
+	for row in range(r0, r1)
+		for col in range(c0, c1)
+			if lv.isSolid(col, row) then return "wall"
+			who = game.occupant(col, row)
+			if who != null and who.id != self.id then return who
+		end for
+	end for
+	return null
+end function
+
+// Claim every cell our box covers at our current position (dropping any
+// old claims).  Cells already held by someone else are skipped.
+Actor.claimCells = function
+	self.releaseCells
+	h = self.body
+	cells = []
+	for row in range(floor((self.y - h) / T), floor((self.y + h - 0.001) / T))
+		for col in range(floor((self.x - h) / T), floor((self.x + h - 0.001) / T))
+			if game.occupant(col, row) == null then
+				game.setOccupant col, row, self
+				cells.push [col, row]
+			end if
+		end for
+	end for
+	self.claims = cells
+end function
+
+Actor.releaseCells = function
+	if self.claims == null then return
+	for c in self.claims
+		who = game.occupant(c[0], c[1])
+		if who != null and who.id == self.id then game.setOccupant c[0], c[1], null
+	end for
+	self.claims = null
+end function
+
+// Jump straight to a spot (spawning, teleporting), claiming cells there.
+Actor.place = function(x, y)
+	self.x = x
+	self.y = y
+	self.claimCells
+end function
+
+// Move by (dx, dy).  If a diagonal move is blocked, slide along whichever
+// axis is free.  Returns what blocked the move (null, "wall", or an actor);
+// a blocked diagonal reports its blocker even if we managed to slide.
+Actor.tryMove = function(dx, dy)
+	if dx == 0 and dy == 0 then return null
+	blocker = self.blockerAt(self.x + dx, self.y + dy)
+	if blocker == null then
+		self.place self.x + dx, self.y + dy
+		return null
+	end if
+	if dx != 0 and dy != 0 then
+		if self.blockerAt(self.x + dx, self.y) == null then
+			self.place self.x + dx, self.y
+		else if self.blockerAt(self.x, self.y + dy) == null then
+			self.place self.x, self.y + dy
+		end if
+	end if
+	return blocker
+end function
+
+Actor.touches = function(other, slop=0)
+	d = self.radius + other.radius + slop
+	ddx = other.x - self.x
+	ddy = other.y - self.y
+	return ddx*ddx + ddy*ddy < d*d
+end function
+
+//======================================================================
+// Heroes and Players
+//======================================================================
+// Stats follow the arcade Gauntlet's relative strengths:
+//   Warrior:  best shots and melee, weak magic, some armor, slowest
+//   Valkyrie: best armor, good melee, fair shots and magic
+//   Wizard:   best magic, no armor, weak melee
+//   Elf:      fastest (and fastest shots), weak shots and melee, good magic
+// shotDamage/melee are in monster hit points; magic is potion strength.
+heroes = []
+heroes.push {"name":"Warrior", "sprite":"warrior", "color":[205, 40, 45, 255],
+  "speed":95, "armor":0.2, "shotDamage":3, "shotSpeed":260, "melee":3, "magic":1}
+heroes.push {"name":"Valkyrie", "sprite":"valkyrie", "color":[60, 110, 230, 255],
+  "speed":110, "armor":0.3, "shotDamage":2, "shotSpeed":280, "melee":2, "magic":2}
+heroes.push {"name":"Wizard", "sprite":"wizard", "color":[235, 200, 40, 255],
+  "speed":110, "armor":0.0, "shotDamage":2, "shotSpeed":300, "melee":1, "magic":4}
+heroes.push {"name":"Elf", "sprite":"elf", "color":[40, 170, 70, 255],
+  "speed":135, "armor":0.1, "shotDamage":1, "shotSpeed":380, "melee":1, "magic":3}
+
+MAX_SHOTS = 2          // shots one player may have in flight at once
+FIRE_DELAY = 0.15      // minimum seconds between shots
+MELEE_DELAY = 0.3      // seconds between melee hits
+EXIT_SPIN_TIME = 1.0   // seconds to spin down into an exit
+
+Player = new Actor
+Player.radius = config.BODY_HALF
+Player.heroIndex = 0
+Player.hero = null
+Player.controls = null
+Player.score = 0
+Player.health = 0
+Player.keys = 0
+Player.potions = 0
+Player.state = "alive"    // "alive", "exiting", "exited", "continue", or "out"
+Player.continueTimer = 0
+Player.fireCooldown = 0
+Player.meleeCooldown = 0
+Player.attackPose = 0
+Player.hurtFlash = 0
+Player.walkPhase = 0
+Player.dir = 4
+Player.shotsOut = 0
+Player.warnedLow = false
+Player.warnedVeryLow = false
+Player.exitTime = 0
+Player.exitX = 0
+Player.exitY = 0
+
+makePlayer = function(heroIndex, x, y)
+	p = (new Player).init(x, y)
+	p.heroIndex = heroIndex
+	p.hero = heroes[heroIndex]
+	p.controls = input.heroControls[heroIndex]
+	p.health = config.START_HEALTH
+	p.facing = [0, 1]
+	return p
+end function
+
+Player.update = function(dt)
+	if self.state == "continue" then
+		self.updateContinue dt
+		return
+	end if
+	if self.state == "exiting" then
+		self.updateExiting dt
+		return
+	end if
+	if self.state != "alive" then return
+
+	self.hurtFlash -= dt
+	self.attackPose -= dt
+	self.fireCooldown -= dt
+	self.meleeCooldown -= dt
+	self.health -= config.HEALTH_DECAY * dt
+	self.checkHealthWarnings
+	if self.health <= 0 then
+		self.die
+		return
+	end if
+
+	ctl = self.controls
+	stick = ctl.stick
+	sx = sign(round(stick[0] * 1.4) / 1.4)   // snap to 8 directions
+	sy = sign(round(stick[1] * 1.4) / 1.4)
+	if sx or sy then
+		self.dir = sprites.dirIndex(sx, sy)
+		self.facing = sprites.dirVectors[self.dir]
+	end if
+
+	if ctl.magicPressed then self.useMagic
+
+	// Holding fire: stand still and shoot (the stick only aims).
+	if ctl.fireDown then
+		if self.fireCooldown <= 0 and self.shotsOut < MAX_SHOTS then self.shoot
+	else if sx or sy then
+		dist = self.hero.speed * dt
+		dx = self.facing[0] * dist
+		dy = self.facing[1] * dist
+		// players may not leave the screen
+		r = self.radius
+		if dx < 0 and self.x + dx < game.camX + r then dx = 0
+		if dx > 0 and self.x + dx > game.camX + config.WORLD_VIEW_W - r then dx = 0
+		if dy < 0 and self.y + dy < game.camY + r then dy = 0
+		if dy > 0 and self.y + dy > game.camY + config.WORLD_VIEW_H - r then dy = 0
+		bumped = self.tryMove(dx, dy)
+		if bumped isa Enemy then self.melee bumped
+		if bumped == "wall" and (dx == 0 or dy == 0) then self.cornerAssist dx, dy
+		self.walkPhase += dt * self.hero.speed / 12
+	end if
+
+	self.checkPickups
+	self.checkDoors
+	if game.level.tileAt(self.x, self.y) == "X" then self.startExit
+end function
+
+// Step onto an exit: spin down into it, then wait (safely out of the level)
+// for the rest of the team.
+Player.startExit = function
+	self.releaseCells
+	self.state = "exiting"
+	self.exitTime = 0
+	self.exitX = (floor(self.x / T) + 0.5) * T
+	self.exitY = (floor(self.y / T) + 0.5) * T
+	audio.playAt "exit", self.x
+end function
+
+Player.updateExiting = function(dt)
+	self.exitTime += dt
+	slide = min(1, dt * 8)   // drift to the center of the exit tile
+	self.x += (self.exitX - self.x) * slide
+	self.y += (self.exitY - self.y) * slide
+	if self.exitTime >= EXIT_SPIN_TIME then self.state = "exited"
+end function
+
+// Moving straight into a wall corner, but nearly lined up with an opening?
+// Nudge sideways to line up, so players don't snag on corners.
+CORNER_ASSIST = 12     // how far off (in world units) we'll still nudge
+Player.cornerAssist = function(dx, dy)
+	step = abs(dx) + abs(dy)
+	if dx != 0 then
+		for row in range(floor((self.y - CORNER_ASSIST) / T), floor((self.y + CORNER_ASSIST) / T))
+			cy = (row + 0.5) * T
+			if abs(cy - self.y) > CORNER_ASSIST or cy == self.y then continue
+			if self.blockerAt(self.x + dx, cy) == null then
+				self.tryMove 0, sign(cy - self.y) * min(step, abs(cy - self.y))
+				return
+			end if
+		end for
+	else
+		for col in range(floor((self.x - CORNER_ASSIST) / T), floor((self.x + CORNER_ASSIST) / T))
+			cx = (col + 0.5) * T
+			if abs(cx - self.x) > CORNER_ASSIST or cx == self.x then continue
+			if self.blockerAt(cx, self.y + dy) == null then
+				self.tryMove sign(cx - self.x) * min(step, abs(cx - self.x)), 0
+				return
+			end if
+		end for
+	end if
+end function
+
+Player.checkHealthWarnings = function
+	if self.health > config.LOW_HEALTH then
+		self.warnedLow = false
+		self.warnedVeryLow = false
+	else if self.health > config.VERY_LOW_HEALTH then
+		if not self.warnedLow then audio.say "needsFood", self.hero.name
+		self.warnedLow = true
+	else
+		if not self.warnedVeryLow then audio.say "aboutToDie", self.hero.name
+		self.warnedVeryLow = true
+	end if
+end function
+
+Player.shoot = function
+	s = (new Shot).init(self.x + self.facing[0] * 8, self.y + self.facing[1] * 8)
+	s.vx = self.facing[0] * self.hero.shotSpeed
+	s.vy = self.facing[1] * self.hero.shotSpeed
+	s.damage = self.hero.shotDamage
+	s.row = self.heroIndex
+	s.owner = self
+	game.shots.push s
+	self.shotsOut += 1
+	self.fireCooldown = FIRE_DELAY
+	self.attackPose = 0.15
+	audio.playAt "shoot", self.x, 0.5
+end function
+
+Player.melee = function(enemy)
+	if self.meleeCooldown > 0 then return
+	self.meleeCooldown = MELEE_DELAY
+	self.attackPose = 0.15
+	enemy.hit self.hero.melee, self
+end function
+
+Player.useMagic = function
+	if self.potions < 1 then return
+	self.potions -= 1
+	magicBlast self.hero.magic, self
+end function
+
+Player.checkPickups = function
+	for item in game.items
+		if not item.dead and self.touches(item) then item.pickUp self
+	end for
+end function
+
+Player.checkDoors = function
+	if self.keys < 1 then return
+	door = game.level.doorNear(self.x, self.y, self.radius)
+	if door == null then return
+	game.level.openDoor door[0], door[1]
+	self.keys -= 1
+	audio.playAt "door", self.x
+end function
+
+Player.takeDamage = function(amount)
+	if self.state != "alive" then return
+	self.health -= amount * (1 - self.hero.armor)
+	if self.hurtFlash <= 0 then audio.playAt "playerHurt", self.x, 0.6
+	self.hurtFlash = 0.12
+end function
+
+Player.die = function
+	self.releaseCells
+	self.health = 0
+	addPoof self.x, self.y
+	audio.playAt "playerDie", self.x
+	if game.lives > 0 then
+		self.state = "continue"
+		self.continueTimer = config.CONTINUE_TIME
+		audio.say "continue", self.hero.name
+	else
+		game.playerOut self
+	end if
+end function
+
+Player.updateContinue = function(dt)
+	self.continueTimer -= dt
+	if game.lives > 0 and self.controls.firePressed then
+		game.lives -= 1
+		self.health = config.START_HEALTH
+		self.state = "alive"
+		self.keys = 0
+		self.warnedLow = false
+		self.warnedVeryLow = false
+		game.placeNearTeam self
+		audio.play "continue"
+	else if self.controls.magicPressed or self.continueTimer <= 0 or game.lives <= 0 then
+		game.playerOut self
+	end if
+end function
+
+Player.draw = function
+	if self.state == "exiting" then
+		f = min(1, self.exitTime / EXIT_SPIN_TIME)
+		sprites.drawRotated self.hero.sprite, 0, self.dir, self.x, self.y - sprites.CHAR_FOOT_OFFSET * (1 - f),
+		  1 - f, f * 720
+		return
+	end if
+	if self.state != "alive" then return
+	if self.attackPose > 0 then
+		col = sprites.HERO_ATTACK_COL
+	else
+		col = floor(self.walkPhase) % sprites.HERO_WALK_FRAMES
+	end if
+	tint = null
+	if self.hurtFlash > 0 then tint = [255, 160, 160, 255]
+	sprites.draw self.hero.sprite, col, self.dir, self.x, self.y - sprites.CHAR_FOOT_OFFSET, tint
+end function
+
+//======================================================================
+// Enemies.  An enemy's level (1-3) is its remaining hit points divided by
+// hpPerLevel, rounded up: wounding a monster drops its level, as in Gauntlet.
+//======================================================================
+Enemy = new Actor
+Enemy.sprite = "bug"
+Enemy.hp = 1
+Enemy.hpPerLevel = 1
+Enemy.speed = 60
+Enemy.damage = 3          // per hit, at level 1
+Enemy.attackRate = 0.5
+Enemy.attackTimer = 0
+Enemy.points = 10         // per level
+Enemy.armor = 0           // subtracted from each hit (minimum 0.5 damage)
+Enemy.animRate = 8
+Enemy.phase = 0
+Enemy.dir = 4             // direction the sprite faces
+Enemy.turnTimer = 0
+Enemy.TURN_DELAY = 0.15   // a new facing must hold this long before we turn
+
+// Turn to face direction `d`, but only once it has been the desired facing
+// for TURN_DELAY seconds, so a monster that's stuck (alternating between
+// tiny sidesteps and being blocked) doesn't flicker between two poses.
+Enemy.faceToward = function(d, dt)
+	if d == self.dir then
+		self.turnTimer = 0
+		return
+	end if
+	self.turnTimer += dt
+	if self.turnTimer >= self.TURN_DELAY then
+		self.dir = d
+		self.turnTimer = 0
+	end if
+end function
+
+Enemy.setLevel = function(level)
+	self.hp = level * self.hpPerLevel
+	return self
+end function
+
+Enemy.level = function
+	return raylib.Clamp(ceil(self.hp / self.hpPerLevel), 1, 3)
+end function
+
+Enemy.update = function(dt)
+	self.phase += dt
+	target = game.nearestPlayer(self.x, self.y)
+	if target == null then return
+	dx = target.x - self.x
+	dy = target.y - self.y
+	self.attackTimer -= dt
+	// Head straight for the nearest player, in one of 8 directions.
+	// (No pathfinding: getting stuck behind walls is part of the game.)
+	angle = atan(dy, dx) / (pi / 4) + 2     // compass direction, 0-8 (fractional)
+	want = (round(angle) + 8) % 8
+	reach = self.body + target.body + 6
+	if abs(dx) < reach and abs(dy) < reach then
+		self.faceToward want, dt
+		if self.attackTimer <= 0 then
+			self.attack target
+			self.attackTimer = self.attackRate
+		end if
+		return
+	end if
+	// which neighboring direction is closer to the true angle?
+	side = 1
+	if angle - round(angle) < 0 then side = -1
+	moved = self.move(want, side, dt)
+	// face the way we moved; if stuck, face (as near as we can) the player
+	if moved == null then moved = want
+	self.faceToward moved, dt
+end function
+
+// Step in compass direction `dir`; if that's blocked, try the two
+// neighboring directions (the one on `side` first), so crowds spread out
+// around obstacles instead of queuing up in lines.  A blocked diagonal
+// slides along whichever axis is free (as in Gauntlet), which is what lets
+// a monster blocked to the west sidestep north or south.
+// Returns the direction we moved, or null if we're stuck.
+Enemy.move = function(dir, side, dt)
+	step = self.speed * dt
+	for d in [dir, (dir + side + 8) % 8, (dir - side + 8) % 8]
+		v = sprites.dirVectors[d]
+		dx = v[0] * step
+		dy = v[1] * step
+		if self.blockerAt(self.x + dx, self.y + dy) == null then
+			self.place self.x + dx, self.y + dy
+		else if dx != 0 and dy != 0 and self.blockerAt(self.x + dx, self.y) == null then
+			self.place self.x + dx, self.y
+		else if dx != 0 and dy != 0 and self.blockerAt(self.x, self.y + dy) == null then
+			self.place self.x, self.y + dy
+		else
+			continue
+		end if
+		return d
+	end for
+	return null
+end function
+
+Enemy.attack = function(player)
+	player.takeDamage self.damage * (1 + (self.level - 1) * 0.5)
+end function
+
+Enemy.hit = function(damage, attacker)
+	damage = max(damage - self.armor, 0.5)
+	pointsLevel = self.level
+	self.hp -= damage
+	if self.hp > 0 then
+		audio.playAt "hitEnemy", self.x, 0.4
+		return
+	end if
+	self.dead = true
+	self.releaseCells
+	if attacker then attacker.score += self.points * pointsLevel
+	addPoof self.x, self.y
+	audio.playAt "enemyDie", self.x, 0.5
+end function
+
+Enemy.draw = function
+	col = (self.level - 1) * sprites.ENEMY_WALK_FRAMES + floor(self.phase * self.animRate) % sprites.ENEMY_WALK_FRAMES
+	sprites.draw self.sprite, col, self.dir, self.x, self.y - sprites.CHAR_FOOT_OFFSET
+end function
+
+//----------------------------------------------------------------------
+Bug = new Enemy
+Bug.sprite = "bug"
+Bug.speed = 45
+Bug.damage = 3
+Bug.points = 10
+Bug.animRate = 12
+
+Gremlin = new Enemy
+Gremlin.sprite = "gremlin"
+Gremlin.speed = 115
+Gremlin.damage = 3
+Gremlin.points = 10
+Gremlin.wander = 0
+Gremlin.update = function(dt)
+	// gremlins dart around unpredictably on the way to their victim
+	self.wander -= dt
+	if self.wander < 0 then
+		self.wander = 0.3 + rnd * 0.5
+		self.wobble = floor(rnd * 3) - 1   // veer -1, 0, or +1 compass points
+	end if
+	super.update dt
+end function
+Gremlin.wobble = 0
+Gremlin.move = function(dir, side, dt)
+	return super.move((dir + self.wobble + 8) % 8, side, dt)
+end function
+
+Gingerbread = new Enemy
+Gingerbread.sprite = "gingerbread"
+Gingerbread.speed = 105
+Gingerbread.damage = 4
+Gingerbread.points = 20
+Gingerbread.animRate = 12
+
+Grinch = new Enemy
+Grinch.sprite = "grinch"
+Grinch.hpPerLevel = 2
+Grinch.speed = 60
+Grinch.damage = 8
+Grinch.attackRate = 0.7
+Grinch.points = 30
+
+Nutcracker = new Enemy
+Nutcracker.sprite = "nutcracker"
+Nutcracker.hpPerLevel = 3
+Nutcracker.armor = 1
+Nutcracker.speed = 40
+Nutcracker.damage = 6
+Nutcracker.attackRate = 0.8
+Nutcracker.points = 40
+Nutcracker.animRate = 5
+
+//======================================================================
+// Generators: destructible spawners that sit on a tile (marked "G" in the
+// level's tile map, so it's solid).  Like enemies, their level drops as
+// they take damage, and they spawn monsters of their current level.
+//======================================================================
+Generator = new Actor
+Generator.row = 0            // row in the generators sprite sheet
+Generator.hp = 3
+Generator.hpPerLevel = 3
+Generator.spawnKind = Bug
+Generator.interval = 3
+Generator.timer = 1
+Generator.points = 50        // per level
+Generator.col = 0
+Generator.rowInMap = 0
+
+Generator.setLevel = function(level)
+	self.hp = level * self.hpPerLevel
+	return self
+end function
+
+Generator.level = function
+	return raylib.Clamp(ceil(self.hp / self.hpPerLevel), 1, 3)
+end function
+
+Generator.update = function(dt)
+	self.timer -= dt
+	if self.timer > 0 then return
+	self.timer = self.interval * (0.6 + rnd * 0.8)
+	if game.enemies.len >= config.MAX_ENEMIES then return
+	// try a few random neighboring tiles
+	for attempt in range(1, 4)
+		dc = floor(rnd * 3) - 1
+		dr = floor(rnd * 3) - 1
+		if dc == 0 and dr == 0 then continue
+		col = self.col + dc
+		row = self.rowInMap + dr
+		if game.level.tile(col, row) != "." then continue
+		e = (new self.spawnKind).init((col + 0.5) * T, (row + 0.5) * T).setLevel(self.level)
+		if e.blockerAt(e.x, e.y) != null then continue
+		e.claimCells
+		game.enemies.push e
+		return
+	end for
+end function
+
+Generator.hit = function(damage, attacker)
+	pointsLevel = self.level
+	self.hp -= damage
+	if self.hp > 0 then
+		audio.playAt "hitGenerator", self.x, 0.5
+		return
+	end if
+	self.dead = true
+	game.level.setTile self.col, self.rowInMap, "."
+	if attacker then attacker.score += self.points * pointsLevel
+	addPoof self.x, self.y
+	addFloatText self.x, self.y - 10, str(self.points * pointsLevel), [255, 255, 120, 255]
+	audio.playAt "generatorDie", self.x
+end function
+
+Generator.draw = function
+	sprites.draw "generators", self.level - 1, self.row, self.x, self.y
+end function
+
+TrashPile = new Generator
+TrashPile.row = sprites.GENERATOR_NAMES.indexOf("trashPile")
+TrashPile.spawnKind = Bug
+TrashPile.interval = 2.5
+
+GingerbreadHouse = new Generator
+GingerbreadHouse.row = sprites.GENERATOR_NAMES.indexOf("gingerbreadHouse")
+GingerbreadHouse.spawnKind = Gingerbread
+GingerbreadHouse.interval = 3
+
+GrinchCave = new Generator
+GrinchCave.row = sprites.GENERATOR_NAMES.indexOf("grinchCave")
+GrinchCave.spawnKind = Grinch
+GrinchCave.interval = 4.5
+GrinchCave.hpPerLevel = 5
+GrinchCave.points = 100
+
+ToyChest = new Generator
+ToyChest.row = sprites.GENERATOR_NAMES.indexOf("toyChest")
+ToyChest.spawnKind = Nutcracker
+ToyChest.interval = 5
+ToyChest.hpPerLevel = 5
+ToyChest.points = 100
+
+//======================================================================
+// Shots
+//======================================================================
+Shot = new Actor
+Shot.radius = 5
+Shot.vx = 0
+Shot.vy = 0
+Shot.damage = 1
+Shot.row = 0
+Shot.owner = null
+Shot.age = 0
+
+Shot.update = function(dt)
+	self.age += dt
+	self.x += self.vx * dt
+	self.y += self.vy * dt
+	lv = game.level
+	col = floor(self.x / T)
+	row = floor(self.y / T)
+	t = lv.tile(col, row)
+	if t == "G" then
+		gen = game.generatorAt(col, row)
+		if gen then gen.hit self.damage, self.owner
+		self.finish
+		return
+	else if dungeon.SOLID.hasIndex(t) then
+		self.finish
+		return
+	end if
+	// shots vanish when they leave the screen
+	if not game.inView(self.x, self.y, 0) then
+		self.finish
+		return
+	end if
+	// hit an enemy?  (look up who holds the cells around the shot)
+	r = self.radius
+	for row in range(floor((self.y - r) / T), floor((self.y + r) / T))
+		for col in range(floor((self.x - r) / T), floor((self.x + r) / T))
+			other = game.occupant(col, row)
+			if other == null or other.dead or not other isa Enemy then continue
+			reach = other.body + r
+			if abs(other.x - self.x) < reach and abs(other.y - self.y) < reach then
+				other.hit self.damage, self.owner
+				self.finish
+				return
+			end if
+		end for
+	end for
+	// shootable items (food and potions)
+	for item in game.items
+		if item.shootable and not item.dead and self.touches(item) then
+			item.shot self.owner
+			self.finish
+			return
+		end if
+	end for
+end function
+
+Shot.finish = function
+	if self.dead then return
+	self.dead = true
+	if self.owner then self.owner.shotsOut -= 1
+end function
+
+Shot.draw = function
+	frame = floor(self.age * 20) % sprites.SHOT_FRAMES
+	sprites.draw "shots", frame, self.row, self.x, self.y
+end function
+
+//======================================================================
+// Items
+//======================================================================
+Item = new Actor
+Item.radius = 10
+Item.col = 0             // column in the items sprite sheet
+Item.shootable = false
+
+Item.pickUp = function(player)
+	self.dead = true
+end function
+
+Item.shot = function(shooter)
+	self.dead = true
+	addPoof self.x, self.y
+end function
+
+Item.draw = function
+	sprites.draw "items", self.col, 0, self.x, self.y
+end function
+
+Food = new Item
+Food.col = sprites.ITEM_NAMES.indexOf("food")
+Food.shootable = true
+Food.pickUp = function(player)
+	self.dead = true
+	player.health += config.FOOD_HEALTH
+	addFloatText self.x, self.y - 10, "+" + config.FOOD_HEALTH, [120, 255, 120, 255]
+	audio.playAt "food", self.x
+end function
+Food.shot = function(shooter)
+	super.shot shooter
+	if shooter then audio.say "shotFood", shooter.hero.name
+end function
+
+Treasure = new Item
+Treasure.col = sprites.ITEM_NAMES.indexOf("treasure")
+Treasure.pickUp = function(player)
+	self.dead = true
+	player.score += config.TREASURE_POINTS
+	addFloatText self.x, self.y - 10, str(config.TREASURE_POINTS), [255, 255, 120, 255]
+	audio.playAt "treasure", self.x
+end function
+
+Key = new Item
+Key.col = sprites.ITEM_NAMES.indexOf("key")
+Key.pickUp = function(player)
+	self.dead = true
+	player.keys += 1
+	audio.playAt "key", self.x
+end function
+
+Potion = new Item
+Potion.col = sprites.ITEM_NAMES.indexOf("potion")
+Potion.shootable = true
+Potion.pickUp = function(player)
+	self.dead = true
+	player.potions += 1
+	audio.playAt "potion", self.x
+end function
+Potion.shot = function(shooter)
+	// a shot potion goes off, but at reduced strength
+	super.shot shooter
+	if shooter then
+		audio.say "shotPotion", shooter.hero.name
+		magicBlast shooter.hero.magic / 2, shooter
+	end if
+end function
+
+//======================================================================
+// Magic: damages every enemy and generator on screen
+//======================================================================
+magicBlast = function(power, user)
+	audio.play "magic"
+	game.flash = 0.4
+	for e in game.enemies
+		if e.dead or not game.inView(e.x, e.y, 0) then continue
+		addSparkle e.x, e.y
+		e.hit power * 3, user
+	end for
+	for g in game.generators
+		if g.dead or not game.inView(g.x, g.y, 0) then continue
+		g.hit power, user
+	end for
+end function
+
+//======================================================================
+// Effects (purely visual)
+//======================================================================
+Effect = {}
+Effect.age = 0
+Effect.life = 0.5
+Effect.dead = false
+Effect.update = function(dt)
+	self.age += dt
+	if self.age >= self.life then self.dead = true
+end function
+
+SheetEffect = new Effect
+SheetEffect.row = 0
+SheetEffect.draw = function
+	frame = min(floor(self.age / self.life * sprites.EFFECT_FRAMES), sprites.EFFECT_FRAMES - 1)
+	sprites.draw "effects", frame, self.row, self.x, self.y
+end function
+
+addPoof = function(x, y)
+	e = new SheetEffect
+	e.x = x
+	e.y = y
+	e.row = sprites.EFFECT_ROWS.poof
+	e.life = 0.3
+	game.effects.push e
+end function
+
+addSparkle = function(x, y)
+	e = new SheetEffect
+	e.x = x
+	e.y = y
+	e.row = sprites.EFFECT_ROWS.magic
+	e.life = 0.5
+	game.effects.push e
+end function
+
+FloatText = new Effect
+FloatText.draw = function
+	f = self.age / self.life
+	c = [self.color[0], self.color[1], self.color[2], 255 * (1 - f * f)]
+	w = raylib.MeasureText(self.text, 10)
+	raylib.DrawText self.text, self.x - w / 2, self.y - f * 24, 10, c
+end function
+
+addFloatText = function(x, y, text, color)
+	e = new FloatText
+	e.x = x
+	e.y = y
+	e.text = text
+	e.color = color
+	e.life = 1.2
+	game.effects.push e
+end function
+
+//======================================================================
+// Creating things from level spawn points
+//======================================================================
+kinds = {"Bug":Bug, "Gremlin":Gremlin, "Gingerbread":Gingerbread, "Grinch":Grinch,
+  "Nutcracker":Nutcracker, "TrashPile":TrashPile, "GingerbreadHouse":GingerbreadHouse,
+  "GrinchCave":GrinchCave, "ToyChest":ToyChest, "Food":Food, "Treasure":Treasure,
+  "Key":Key, "Potion":Potion}
+
+// Make the object for a level spawn point, and add it to the right list.
+spawnFor = function(sp)
+	kind = mapGet(kinds, sp.kind)
+	if kind == null then
+		print "Unknown kind in level legend: " + sp.kind
+		return
+	end if
+	obj = (new kind).init(sp.x, sp.y)
+	if obj isa Generator then
+		obj.setLevel sp.level
+		obj.col = sp.col
+		obj.rowInMap = sp.row
+		obj.timer = rnd * obj.interval
+		game.generators.push obj
+	else if obj isa Enemy then
+		obj.setLevel sp.level
+		obj.claimCells
+		game.enemies.push obj
+	else
+		game.items.push obj
+	end if
+end function

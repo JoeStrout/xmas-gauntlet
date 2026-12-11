@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+
+# Local engine link (points to a build of raylib-miniscript elsewhere)
+/raylib-miniscript
+
+# Reference material that isn't ours to redistribute
+/reference/
+
+# Per-machine save data
+assets/highscores.txt
+
+# Claude Code local settings and bookkeeping
+.claude/

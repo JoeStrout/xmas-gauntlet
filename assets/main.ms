@@ -1,0 +1,510 @@
+// A Very Gauntlet Christmas
+// Main program: window setup, game state, and the main loop.
+//
+// Run from the project folder with:  ./raylib-miniscript
+
+import "util"
+import "config"
+import "sprites"
+import "input"
+import "audio"
+import "dungeon"
+import "actors"
+import "hud"
+
+ASSETS = env.MS_SCRIPT_DIR
+// (the test harness supplies its own HIGH_SCORE_FILE, to keep test scores out)
+if not globals.hasIndex("HIGH_SCORE_FILE") then HIGH_SCORE_FILE = file.child(ASSETS, "highscores.txt")
+
+//======================================================================
+// Game state
+//======================================================================
+game = {}
+game.state = "title"     // "title", "playing", or "gameover"
+game.stateTime = 0       // seconds in the current state
+game.lives = 0
+game.levelNum = 0
+game.level = null
+game.players = []
+game.enemies = []
+game.generators = []
+game.items = []
+game.shots = []
+game.effects = []
+game.camX = 0
+game.camY = 0
+game.flash = 0
+game.bannerTime = 0
+game.highScores = []
+game.occ = []        // occupancy grid: who holds each map cell (or null)
+
+//----------------------------------------------------------------------
+// Occupancy grid (see Actor.blockerAt in actors.ms)
+
+game.clearOccupancy = function
+	self.occ = [null] * (self.level.cols * self.level.rows)
+end function
+
+game.occupant = function(col, row)
+	lv = self.level
+	if col < 0 or row < 0 or col >= lv.cols or row >= lv.rows then return null
+	return self.occ[col + row * lv.cols]
+end function
+
+game.setOccupant = function(col, row, actor)
+	lv = self.level
+	if col < 0 or row < 0 or col >= lv.cols or row >= lv.rows then return
+	self.occ[col + row * lv.cols] = actor
+end function
+
+//----------------------------------------------------------------------
+// Queries used by the actors
+
+game.playerFor = function(heroIndex)
+	for p in self.players
+		if p.heroIndex == heroIndex and p.state != "out" then return p
+	end for
+	return null
+end function
+
+game.alivePlayers = function
+	result = []
+	for p in self.players
+		if p.state == "alive" then result.push p
+	end for
+	return result
+end function
+
+// Players the camera should keep in view: living ones, and ones still
+// spinning down an exit.
+game.onScreenPlayers = function
+	result = []
+	for p in self.players
+		if p.state == "alive" or p.state == "exiting" then result.push p
+	end for
+	return result
+end function
+
+// The level is done when every living player has gone down an exit (players
+// waiting on a continue prompt come along to the next level).
+game.allExited = function
+	anyExited = false
+	for p in self.players
+		if p.state == "alive" or p.state == "exiting" then return false
+		if p.state == "exited" then anyExited = true
+	end for
+	return anyExited
+end function
+
+game.nearestPlayer = function(x, y)
+	best = null
+	bestD2 = 0
+	for p in self.players
+		if p.state != "alive" then continue
+		d2 = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)
+		if best == null or d2 < bestD2 then
+			best = p
+			bestD2 = d2
+		end if
+	end for
+	return best
+end function
+
+game.inView = function(x, y, margin)
+	return x >= self.camX - margin and x <= self.camX + config.WORLD_VIEW_W + margin and
+	  y >= self.camY - margin and y <= self.camY + config.WORLD_VIEW_H + margin
+end function
+
+game.generatorAt = function(col, row)
+	for g in self.generators
+		if g.col == col and g.rowInMap == row and not g.dead then return g
+	end for
+	return null
+end function
+
+// Is a spot clear of players and enemies?
+game.spotIsFree = function(x, y)
+	h = config.BODY_HALF
+	for row in range(floor((y - h) / config.TILE), floor((y + h - 0.001) / config.TILE))
+		for col in range(floor((x - h) / config.TILE), floor((x + h - 0.001) / config.TILE))
+			if game.level.isSolid(col, row) or game.occupant(col, row) != null then return false
+		end for
+	end for
+	return true
+end function
+
+// Put a (re)joining player next to a living teammate, or at a start spot.
+game.placeNearTeam = function(p)
+	anchor = null
+	for other in self.players
+		if other.state == "alive" and other.id != p.id then
+			anchor = [other.x, other.y]
+			break
+		end if
+	end for
+	if anchor == null then
+		starts = self.level.starts
+		anchor = starts[p.heroIndex % starts.len]
+	end if
+	p.releaseCells
+	spot = self.level.openSpotNear(anchor[0], anchor[1], @self.spotIsFree)
+	p.place spot[0], spot[1]
+end function
+
+//----------------------------------------------------------------------
+// Players joining and leaving
+
+game.checkJoins = function
+	for i in range(0, 3)
+		if self.playerFor(i) != null then continue
+		if not input.heroControls[i].firePressed then continue
+		if self.state == "title" then self.startGame
+		if self.state != "playing" or self.lives <= 0 then continue
+		self.lives -= 1
+		p = actors.makePlayer(i, 0, 0)
+		self.players.push p
+		self.placeNearTeam p
+		self.updateCamera
+		audio.play "join"
+		audio.say "welcome", p.hero.name
+	end for
+end function
+
+game.playerOut = function(p)
+	p.releaseCells
+	p.state = "out"
+	self.recordScore p
+end function
+
+game.recordScore = function(p)
+	if p.score <= 0 then return
+	self.highScores.push {"name":p.hero.name, "score":p.score, "level":self.levelNum}
+	self.highScores.sort "score", false
+	if self.highScores.len > 10 then self.highScores = self.highScores[:10]
+	saveHighScores
+end function
+
+//----------------------------------------------------------------------
+// Game flow
+
+game.setState = function(s)
+	self.state = s
+	self.stateTime = 0
+end function
+
+game.startGame = function
+	self.lives = config.START_LIVES
+	self.players = []
+	self.loadLevel config.FIRST_LEVEL
+	self.setState "playing"
+	audio.playMusic "level"
+end function
+
+game.endGame = function
+	for p in self.players
+		if p.state != "out" then self.playerOut p
+	end for
+	self.players = []
+	self.setState "gameover"
+	audio.say "gameOver"
+	audio.playMusic "title"
+end function
+
+levelPath = function(num)
+	return file.child(ASSETS, "levels/level" + ("0" + num)[-2:] + ".txt")
+end function
+
+game.loadLevel = function(num)
+	if not file.exists(levelPath(num)) then num = 1   // ran out: start over
+	lv = dungeon.load(levelPath(num))
+	self.levelNum = num
+	self.level = lv
+	self.enemies = []
+	self.generators = []
+	self.items = []
+	self.shots = []
+	self.effects = []
+	self.flash = 0
+	self.bannerTime = 3
+	self.clearOccupancy
+	for sp in lv.spawns
+		actors.spawnFor sp
+	end for
+	// bring along everyone still in the game
+	i = 0
+	for p in self.players
+		p.shotsOut = 0
+		if p.state == "exiting" or p.state == "exited" then p.state = "alive"
+		start = lv.starts[i % lv.starts.len]
+		p.claims = null   // (old level's claims are gone)
+		if p.state != "alive" then continue
+		spot = lv.openSpotNear(start[0], start[1], @self.spotIsFree)
+		p.place spot[0], spot[1]
+		i += 1
+	end for
+	self.updateCamera true
+	if num > config.FIRST_LEVEL then audio.say "levelStart"
+end function
+
+// Classic Gauntlet camera: center on the group of living players (who are
+// themselves unable to leave the screen), clamped to the level edges.
+game.updateCamera = function(snap=false)
+	alive = self.onScreenPlayers
+	if not alive then
+		if not snap then return
+		s = self.level.starts[0]
+		x0 = s[0]; x1 = s[0]; y0 = s[1]; y1 = s[1]
+	else
+		x0 = alive[0].x; x1 = x0; y0 = alive[0].y; y1 = y0
+		for p in alive
+			x0 = min(x0, p.x); x1 = max(x1, p.x)
+			y0 = min(y0, p.y); y1 = max(y1, p.y)
+		end for
+	end if
+	vw = config.WORLD_VIEW_W
+	vh = config.WORLD_VIEW_H
+	cx = (x0 + x1) / 2 - vw / 2
+	cy = (y0 + y1) / 2 - vh / 2
+	maxX = self.level.pixelWidth - vw
+	maxY = self.level.pixelHeight - vh
+	if maxX < 0 then cx = maxX / 2 else cx = raylib.Clamp(cx, 0, maxX)
+	if maxY < 0 then cy = maxY / 2 else cy = raylib.Clamp(cy, 0, maxY)
+	self.camX = round(cx * config.ZOOM) / config.ZOOM
+	self.camY = round(cy * config.ZOOM) / config.ZOOM
+end function
+
+removeDead = function(list)
+	result = []
+	for a in list
+		if not a.dead then result.push a
+	end for
+	return result
+end function
+
+game.updatePlaying = function(dt)
+	self.checkJoins
+	for p in self.players
+		p.update dt
+	end for
+	for g in self.generators
+		if not g.dead and self.inView(g.x, g.y, config.TILE) then g.update dt
+	end for
+	margin = config.ACTIVE_MARGIN
+	for e in self.enemies
+		if not e.dead and self.inView(e.x, e.y, margin) then e.update dt
+	end for
+	for s in self.shots
+		if not s.dead then s.update dt
+	end for
+	for fx in self.effects
+		fx.update dt
+	end for
+	self.enemies = removeDead(self.enemies)
+	self.generators = removeDead(self.generators)
+	self.items = removeDead(self.items)
+	self.shots = removeDead(self.shots)
+	self.effects = removeDead(self.effects)
+	stillIn = []
+	for p in self.players
+		if p.state != "out" then stillIn.push p
+	end for
+	self.players = stillIn
+	self.updateCamera
+	self.flash = max(0, self.flash - dt * 2)
+	self.bannerTime -= dt
+	if self.allExited then self.loadLevel self.levelNum + 1
+	if not self.players then self.endGame
+end function
+
+game.update = function(dt)
+	self.stateTime += dt
+	audio.update dt
+	updateSnow dt
+	if self.state == "title" then
+		self.checkJoins
+	else if self.state == "playing" then
+		self.updatePlaying dt
+		if raylib.IsKeyPressed(raylib.KEY_ESCAPE) then self.endGame
+	else if self.state == "gameover" then
+		if self.stateTime > 8 then self.setState "title"
+		if self.stateTime > 2 then
+			for ctl in input.heroControls
+				if ctl.firePressed then self.setState "title"
+			end for
+		end if
+	end if
+end function
+
+//======================================================================
+// High scores
+//======================================================================
+loadHighScores = function
+	game.highScores = []
+	if not file.exists(HIGH_SCORE_FILE) then return
+	lines = file.readLines(HIGH_SCORE_FILE)
+	if not lines isa list then return
+	for line in lines
+		parts = line.split(char(9))
+		if parts.len < 3 then continue
+		game.highScores.push {"name":parts[0], "score":parts[1].val, "level":parts[2].val}
+	end for
+end function
+
+saveHighScores = function
+	lines = []
+	for h in game.highScores
+		lines.push h.name + char(9) + h.score + char(9) + h.level
+	end for
+	file.writeLines HIGH_SCORE_FILE, lines
+end function
+
+//======================================================================
+// Drawing
+//======================================================================
+snow = []
+for i in range(1, 150)
+	snow.push {"x":rnd * config.SCREEN_W, "y":rnd * config.SCREEN_H, "s":1 + rnd * 3}
+end for
+
+updateSnow = function(dt)
+	for f in snow
+		f.y += f.s * 30 * dt
+		f.x += sin(f.y / 40 + f.s) * 10 * dt
+		if f.y > config.SCREEN_H then
+			f.y = -5
+			f.x = rnd * config.SCREEN_W
+		end if
+	end for
+end function
+
+drawSnow = function(alpha=255)
+	for f in snow
+		raylib.DrawCircle f.x, f.y, f.s, [255, 255, 255, alpha]
+	end for
+end function
+
+drawWorld = function
+	cam = {"offsetX":0, "offsetY":0, "targetX":game.camX, "targetY":game.camY, "zoom":config.ZOOM}
+	raylib.BeginMode2D cam
+	game.level.draw game.camX, game.camY, config.WORLD_VIEW_W, config.WORLD_VIEW_H
+	m = config.TILE
+	for list in [game.items, game.generators, game.enemies, game.players, game.shots]
+		for a in list
+			if game.inView(a.x, a.y, m) then a.draw
+		end for
+	end for
+	for fx in game.effects
+		fx.draw
+	end for
+	raylib.EndMode2D
+	hud.drawOverlay
+end function
+
+drawHighScores = function(cx, y)
+	hud.centerText "BEST SCORES", cx, y, 36, [255, 220, 120, 255]
+	y += 50
+	for h in game.highScores[:8]
+		hud.centerText h.name.upper + "   " + h.score + "   (level " + h.level + ")", cx, y, 26, [220, 220, 230, 255]
+		y += 34
+	end for
+end function
+
+drawTitle = function
+	raylib.DrawRectangleGradientV 0, 0, config.SCREEN_W, config.SCREEN_H, [10, 15, 40, 255], [30, 50, 90, 255]
+	drawSnow
+	cx = config.SCREEN_W / 2
+	hud.centerText "A VERY GAUNTLET", cx, 90, 110, [220, 40, 50, 255]
+	hud.centerText "CHRISTMAS", cx, 210, 140, [60, 190, 80, 255]
+	for i in range(0, 3)
+		hero = actors.heroes[i]
+		x = config.SCREEN_W * (i + 1) / 5
+		frame = floor(raylib.GetTime * 6) % sprites.HERO_WALK_FRAMES
+		sprites.drawScaled hero.sprite, frame, 4, x, 490, 3.5
+		hud.centerText hero.name.upper, x, 600, 44, hero.color
+		if hud.blink then hud.centerText "PRESS FIRE", x, 655, 30, [255, 255, 255, 255]
+		hud.centerText input.heroControls[i].describe, x, 700, 18, [170, 180, 190, 255]
+	end for
+	if game.highScores then drawHighScores cx, 770
+end function
+
+drawGameOver = function
+	drawWorld
+	raylib.DrawRectangle 0, 0, config.VIEW_W, config.VIEW_H, [0, 0, 0, 160]
+	drawSnow 160
+	cx = config.VIEW_W / 2
+	hud.centerText "GAME OVER", cx, 220, 120, [220, 40, 50, 255]
+	hud.centerText "Merry Christmas!", cx, 350, 50, [60, 190, 80, 255]
+	drawHighScores cx, 470
+	hud.draw
+end function
+
+render = function
+	raylib.BeginTextureMode canvas
+	raylib.ClearBackground raylib.BLACK
+	if game.state == "title" then
+		drawTitle
+	else if game.state == "playing" then
+		drawWorld
+		hud.draw
+	else
+		drawGameOver
+	end if
+	raylib.EndTextureMode
+
+	// scale the 1920x1080 canvas to fit the window, letterboxed
+	raylib.BeginDrawing
+	raylib.ClearBackground raylib.BLACK
+	sw = raylib.GetScreenWidth
+	sh = raylib.GetScreenHeight
+	scale = min(sw / config.SCREEN_W, sh / config.SCREEN_H)
+	w = config.SCREEN_W * scale
+	h = config.SCREEN_H * scale
+	raylib.DrawTexturePro canvas.texture, [0, 0, config.SCREEN_W, -config.SCREEN_H],
+	  [(sw - w) / 2, (sh - h) / 2, w, h], [0, 0], 0, raylib.WHITE
+	raylib.EndDrawing
+end function
+
+//======================================================================
+// Main loop
+//======================================================================
+toggleFullscreen = function
+	raylib.ToggleBorderlessWindowed
+end function
+
+canvas = null
+
+runGame = function
+	raylib.SetConfigFlags raylib.FLAG_WINDOW_RESIZABLE + raylib.FLAG_VSYNC_HINT
+	raylib.InitWindow 1600, 900, "A Very Gauntlet Christmas"
+	raylib.SetExitKey 0
+	raylib.SetTargetFPS 60
+	if config.FULLSCREEN then toggleFullscreen
+	globals.canvas = raylib.LoadRenderTexture(config.SCREEN_W, config.SCREEN_H)
+	raylib.SetTextureFilter canvas.texture, raylib.TEXTURE_FILTER_BILINEAR
+	sprites.loadAll ASSETS
+	audio.init ASSETS
+	loadHighScores
+	audio.playMusic "title"
+	frame = 0
+	while true
+		dt = min(raylib.GetFrameTime, 0.05)
+		if globals.hasIndex("testDriver") then
+			if testDriver(frame) then break
+		end if
+		game.update dt
+		render
+		frame += 1
+		if raylib.WindowShouldClose then break
+		if game.state == "title" and raylib.IsKeyPressed(raylib.KEY_ESCAPE) then break
+		alt = raylib.IsKeyDown(raylib.KEY_LEFT_ALT) or raylib.IsKeyDown(raylib.KEY_RIGHT_ALT)
+		if raylib.IsKeyPressed(raylib.KEY_F11) or (alt and raylib.IsKeyPressed(raylib.KEY_ENTER)) then
+			toggleFullscreen
+		end if
+		yield
+	end while
+	audio.stopMusic
+end function
+
+runGame
+exit
+

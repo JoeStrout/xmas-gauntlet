@@ -1,0 +1,141 @@
+// audio.ms: sound effects, "dungeon master" voice clips, and music.
+//
+// All audio files are optional; anything missing is simply silent (and
+// voice lines are still shown as captions).  See notes/audio-spec.md.
+//
+//   sfx/<name>.wav            -- sound effects (names in SFX_NAMES)
+//   voice/<line>_<hero>.wav   -- hero-specific voice clip, e.g. needsFood_elf.wav
+//   voice/<line>.wav          -- generic voice clip, used if no hero-specific one
+//   music/<track>.ogg|mp3|wav -- background music (tracks: title, level)
+
+SFX_NAMES = ["shoot", "hitEnemy", "enemyDie", "hitGenerator", "generatorDie",
+  "playerHurt", "playerDie", "food", "treasure", "key", "potion", "door",
+  "magic", "exit", "join", "continue"]
+
+// Voice lines: id -> caption.  "{hero}" is replaced by the hero's name.
+VOICE_LINES = {}
+VOICE_LINES.welcome = "Welcome, {hero}!"
+VOICE_LINES.needsFood = "{hero} needs cookies, badly!"
+VOICE_LINES.aboutToDie = "{hero} is about to die!"
+VOICE_LINES.shotFood = "{hero} shot the cookies!"
+VOICE_LINES.shotPotion = "{hero} shot a potion!"
+VOICE_LINES["continue"] = "{hero}, will you continue?"
+VOICE_LINES.levelStart = "Let's see you get out of this one!"
+VOICE_LINES.gameOver = "Game over. Merry Christmas!"
+
+ALIASES_PER_SOUND = 4   // how many copies of one sound may overlap
+
+assetsDir = "."
+sfx = {}            // name -> {"sounds":[...], "next":0}
+voiceCache = {}     // file path -> Sound (or 0 if missing)
+voiceQueue = []     // pending lines: {sound, caption}
+currentVoice = null // the line now playing: {sound, caption, timeLeft}
+music = null
+musicName = ""
+
+init = function(dir)
+	outer.assetsDir = dir
+	for name in SFX_NAMES
+		path = file.child(dir, "sfx/" + name + ".wav")
+		if not file.exists(path) then continue
+		snd = raylib.LoadSound(path)
+		if snd == null then continue
+		pool = [snd]
+		for i in range(2, ALIASES_PER_SOUND, 1)
+			pool.push raylib.LoadSoundAlias(snd)
+		end for
+		sfx[name] = {"sounds":pool, "next":0}
+	end for
+end function
+
+// Play a sound effect.  pan: -1 (left) to 1 (right).
+play = function(name, volume=1, pan=0)
+	entry = mapGet(sfx, name)
+	if entry == null then return
+	snd = entry.sounds[entry.next]
+	entry.next = (entry.next + 1) % entry.sounds.len
+	raylib.SetSoundVolume snd, volume
+	raylib.SetSoundPan snd, 0.5 - pan * 0.5   // raylib: 1 = left, 0 = right
+	raylib.PlaySound snd
+end function
+
+// Play a sound effect for something at world position x, panned by where
+// it is on screen.
+playAt = function(name, x, volume=1)
+	pan = ((x - game.camX) / config.WORLD_VIEW_W) * 2 - 1
+	play name, volume, raylib.Clamp(pan, -1, 1) * 0.6
+end function
+
+loadVoice = function(path)
+	if voiceCache.hasIndex(path) then return voiceCache[path]
+	snd = 0
+	if file.exists(path) then snd = raylib.LoadSound(path)
+	if snd == null then snd = 0
+	voiceCache[path] = snd
+	return snd
+end function
+
+// Queue a dungeon-master voice line.  heroName may be null.
+say = function(lineId, heroName=null)
+	caption = mapGet(VOICE_LINES, lineId, lineId)
+	snd = 0
+	if heroName then
+		caption = caption.replace("{hero}", heroName)
+		snd = loadVoice(file.child(assetsDir, "voice/" + lineId + "_" + heroName.lower + ".wav"))
+	end if
+	if not snd then snd = loadVoice(file.child(assetsDir, "voice/" + lineId + ".wav"))
+	// don't let the queue pile up, or repeat what's already coming
+	for q in voiceQueue
+		if q.caption == caption then return
+	end for
+	if currentVoice and currentVoice.caption == caption then return
+	if voiceQueue.len >= 3 then voiceQueue.pull
+	voiceQueue.push {"sound":snd, "caption":caption}
+end function
+
+caption = function
+	if currentVoice then return currentVoice.caption
+	return ""
+end function
+
+playMusic = function(trackName)
+	if trackName == musicName then return
+	stopMusic
+	outer.musicName = trackName
+	for ext in [".ogg", ".mp3", ".wav"]
+		path = file.child(assetsDir, "music/" + trackName + ext)
+		if file.exists(path) then
+			outer.music = raylib.LoadMusicStream(path)
+			if music then
+				raylib.SetMusicVolume music, 0.6
+				raylib.PlayMusicStream music
+			end if
+			return
+		end if
+	end for
+end function
+
+stopMusic = function
+	if music then
+		raylib.StopMusicStream music
+		raylib.UnloadMusicStream music
+	end if
+	outer.music = null
+	outer.musicName = ""
+end function
+
+update = function(dt)
+	if music then raylib.UpdateMusicStream music
+	if currentVoice then
+		currentVoice.timeLeft -= dt
+		stillPlaying = false
+		if currentVoice.sound then stillPlaying = raylib.IsSoundPlaying(currentVoice.sound)
+		if currentVoice.timeLeft <= 0 and not stillPlaying then outer.currentVoice = null
+	end if
+	if currentVoice == null and voiceQueue then
+		v = voiceQueue.pull
+		v.timeLeft = 2.5
+		if v.sound then raylib.PlaySound v.sound
+		outer.currentVoice = v
+	end if
+end function

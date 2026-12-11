@@ -1,0 +1,37 @@
+# A Very Gauntlet Christmas
+
+A Christmas-themed Gauntlet-style game for 1–4 players on gamepads, written in
+MiniScript 2 for raylib-miniscript. Design notes: `notes/gd-notes.md`.
+
+## Running
+
+From this folder:
+
+- `./raylib-miniscript`: run the game (it loads `assets/main.ms`)
+- `./raylib-miniscript tools/headless_test.ms [frames] [seed]`: run game logic with no window, using stubbed drawing and scripted/random input. Run this after code changes.
+- `./raylib-miniscript tools/headless_test.ms 1600 1 --visual DIR`: the same scripted input, but with a real window, saving 1920×1080 screenshots to DIR (use the scratchpad). Use this to check rendering.
+- `./raylib-miniscript tools/make_standin_art.ms`: regenerate stand-in sprite sheets (no window needed)
+- `./raylib-miniscript tools/make_standin_sounds.ms`: regenerate stand-in sound effects
+
+`raylib-miniscript` is a symlink to the engine build in `../raylib-miniscript`;
+its API is in `../raylib-miniscript/API_DOC.md`.
+
+## Code layout (`assets/`)
+
+- `main.ms`: the `game` global (state, lists of actors, camera, spatial grid), main loop, rendering to a 1920×1080 canvas
+- `config.ms`: tunable constants
+- `util.ms`: installs `min`, `max`, `mapGet` as globals
+- `sprites.ms`: sprite sheet layouts (shared with the art tool) and drawing
+- `input.ms`: per-hero controls (gamepad plus optional keyboard)
+- `audio.ms`: sound effects, voice lines with captions, music
+- `dungeon.ms`: level file parsing, tile queries, tile drawing
+- `actors.ms`: players, enemies, generators, shots, items, effects. Collision uses a Gauntlet-style occupancy grid (`Actor.blockerAt`, `claimCells`, `tryMove`): always move actors with `tryMove` or `place`, and call `releaseCells` when one leaves play, or the grid goes stale. The headless test checks the grid's invariants.
+- `hud.ms`: status panel and on-screen messages
+- `levels/levelNN.txt`: ASCII maps
+
+## MiniScript 2 gotchas found so far
+
+- No built-in `min`, `max`, `map.get`, `map.clear` or `string.trim`.
+- `continue` is a keyword, so `map.continue` doesn't parse; use `map["continue"]`.
+- `print a, b` treats `b` as the line delimiter, not a second value.
+- Opening a window needs the command to start with `./raylib-miniscript` (it's in `sandbox.excludedCommands` in `.claude/settings.local.json`); don't wrap it in `cd` or `timeout`, and don't pipe or redirect its output (any of those makes it run sandboxed, and the window hangs). Image-only drawing (`ImageDraw*`) works even inside the sandbox.

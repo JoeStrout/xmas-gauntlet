@@ -1,0 +1,37 @@
+// config.ms: tunable constants for A Very Gauntlet Christmas.
+// Gameplay numbers live here so they are easy to tweak in one place.
+
+// The game draws to a 1920x1080 (HDTV) canvas, which is then scaled to fit
+// the actual window or screen.
+SCREEN_W = 1920
+SCREEN_H = 1080
+HUD_W = 480                     // status panel on the right side
+VIEW_W = SCREEN_W - HUD_W       // the dungeon view, in screen pixels
+VIEW_H = SCREEN_H
+ZOOM = 2                        // screen pixels per sprite pixel
+FULLSCREEN = false              // start fullscreen? (F11 or Alt+Enter toggles)
+
+TILE = 32                       // world units (sprite pixels) per map tile
+WORLD_VIEW_W = VIEW_W / ZOOM    // the view, in world units (22.5 tiles)
+WORLD_VIEW_H = VIEW_H / ZOOM    // (16.9 tiles)
+BODY_HALF = 12                  // half-size of a character's collision box
+                                // (24x24, in 32x32 grid cells)
+
+// Which gamepad (by raylib index) controls each hero, in hero order:
+// Warrior, Valkyrie, Wizard, Elf.
+HERO_GAMEPAD = [0, 1, 2, 3]
+KEYBOARD_CONTROLS = true        // also allow keyboard control (for testing)
+
+START_LIVES = 12        // shared pool of lives, regardless of player count
+START_HEALTH = 700      // health on joining or continuing
+HEALTH_DECAY = 1        // health lost per second, just for being alive
+CONTINUE_TIME = 10      // seconds to answer the "Continue?" prompt
+LOW_HEALTH = 200        // "needs food" warning threshold
+VERY_LOW_HEALTH = 100   // "about to die" warning threshold
+
+FOOD_HEALTH = 100       // health from cookies & milk
+TREASURE_POINTS = 100   // points for picking up a present
+MAX_ENEMIES = 200       // generators stop spawning at this many enemies
+ACTIVE_MARGIN = 64      // things this far (world units) outside the view still act
+
+FIRST_LEVEL = 1
