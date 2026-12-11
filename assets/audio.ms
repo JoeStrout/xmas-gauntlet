@@ -10,7 +10,7 @@
 
 SFX_NAMES = ["shoot", "hitEnemy", "enemyDie", "hitGenerator", "generatorDie",
   "playerHurt", "playerDie", "food", "treasure", "key", "potion", "door",
-  "magic", "exit", "join", "continue", "hitWall", "wallBreak", "musket", "throw", "splat"]
+  "magic", "exit", "join", "continue", "hitWall", "wallBreak", "musket", "throw", "splat", "teleport", "teleportIn"]
 
 // Voice lines: id -> caption.  "{hero}" is replaced by the hero's name.
 VOICE_LINES = {}

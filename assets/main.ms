@@ -76,14 +76,31 @@ game.alivePlayers = function
 	return result
 end function
 
-// Players the camera should keep in view: living ones, and ones still
-// spinning down an exit.
+// Players the camera should keep in view: living ones, ones teleporting,
+// and ones still spinning down an exit.
 game.onScreenPlayers = function
 	result = []
 	for p in self.players
-		if p.state == "alive" or p.state == "exiting" then result.push p
+		if p.state == "alive" or p.state == "exiting" or p.state == "teleporting" then result.push p
 	end for
 	return result
+end function
+
+// Would the team still fit on one screen if player p were at (x, y)?
+// (For teleporters: players can't leave the screen, so the team can't split up.)
+game.teamFits = function(p, x, y)
+	x0 = x; x1 = x; y0 = y; y1 = y
+	for q in self.onScreenPlayers
+		if q.id == p.id then continue
+		qx = q.x; qy = q.y
+		if q.state == "teleporting" and not q.teleArrived then
+			qx = q.teleDest[0]; qy = q.teleDest[1]
+		end if
+		x0 = min(x0, qx); x1 = max(x1, qx)
+		y0 = min(y0, qy); y1 = max(y1, qy)
+	end for
+	m = 2 * p.radius
+	return x1 - x0 <= config.WORLD_VIEW_W - m and y1 - y0 <= config.WORLD_VIEW_H - m
 end function
 
 // The level is done when every living player has gone down an exit (players
@@ -91,7 +108,7 @@ end function
 game.allExited = function
 	anyExited = false
 	for p in self.players
-		if p.state == "alive" or p.state == "exiting" then return false
+		if p.state == "alive" or p.state == "exiting" or p.state == "teleporting" then return false
 		if p.state == "exited" then anyExited = true
 	end for
 	return anyExited

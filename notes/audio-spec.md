@@ -20,6 +20,8 @@ them with a real sound of the same name.
 | musket | a Toy Soldier fires |
 | throw | a Snow Goon throws a snowball |
 | splat | a snowball lands |
+| teleport | a player vanishes from a teleporter pad |
+| teleportIn | a player reappears at a teleporter pad |
 | playerHurt | a player takes damage |
 | playerDie | a player's health runs out |
 | food | cookies & milk picked up |

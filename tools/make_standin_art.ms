@@ -642,6 +642,20 @@ line 24, 17, 28, 8, 1, crack
 pixel 20, 6, shade(ice, 1.4)
 pixel 7, 25, shade(ice, 1.4)
 
+// teleporter pad: a frosty disc with a snowflake on it
+setCell sprites.TILE_COLS.teleporter, 0
+rect 0, 0, C, C, floorBase
+circle 16, 16, 14, [70, 90, 140, 255]
+circle 16, 16, 12, [120, 170, 230, 255]
+ring 16, 16, 12, [220, 240, 255, 255]
+ring 16, 16, 8, [170, 210, 250, 255]
+flake = [255, 255, 255, 255]
+for k in range(0, 2)
+	a = k * pi / 3
+	line 16 - cos(a) * 9, 16 - sin(a) * 9, 16 + cos(a) * 9, 16 + sin(a) * 9, 1, flake
+end for
+circle 16, 16, 2, flake
+
 for mask in range(0, 15)
 	setCell mask, sprites.WALL_ROW
 	rect 0, 0, C, C, brick
@@ -674,6 +688,15 @@ for f in range(0, 3)
 	r = 4 + f * 4
 	ring 16, 16, r, [255, 255, 255, 255 - f * 50]
 	ring 16, 16, r * 0.6, [255, 255, 255, 200 - f * 40]
+	// snow burst: flakes flying outward and fading (played backward for an arrival)
+	setCell f, sprites.EFFECT_ROWS.snow
+	circle 16, 16, 9 - f * 2.5, [255, 255, 255, 200 - f * 60]
+	for k in range(0, 11)
+		a = k * pi / 6 + (k % 2) * 0.3
+		d = 5 + f * 3.5 + (k % 3)
+		sz = 2 - floor(f / 2)
+		circle 16 + cos(a) * d, 16 + sin(a) * d, sz, [235, 245, 255, 255 - f * 55]
+	end for
 	setCell f, sprites.EFFECT_ROWS.magic
 	for k in range(0, 5)
 		a = k * pi / 3 + f * 0.4

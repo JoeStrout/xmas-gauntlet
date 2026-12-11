@@ -13,7 +13,7 @@ FRAMES = 8000
 SEED = 1
 VISUAL = false
 SHOT_DIR = "."
-SHOT_FRAMES = [5, 60, 250, 450, 950, 1250, 1510, 1525, 1560, 1700, 1730, 1760, 1790, 2176, 2186, 2199, 2205, 2230]
+SHOT_FRAMES = [1838, 1846, 1858, 1864, 5, 60, 250, 450, 950, 1250, 1510, 1525, 1560, 1700, 1730, 1760, 1790, 2176, 2186, 2199, 2205, 2230]
 positional = []
 args = shellArgs[1:]
 i = 0
@@ -407,6 +407,114 @@ rangedTest = function(g)
 	end for
 end function
 
+// Teleporters (level 2): pad 3 has no link, so it sends you to the nearest
+// pad, 4; you mustn't bounce straight back; pads 1 <-> 2 are too far apart
+// for the team to fit on one screen, so pad 1 works only for a lone hero.
+teleHero = null
+teleSeen = false
+teleAside = null
+tileOf = function(a)
+	return floor(a.x / config.TILE) + "," + floor(a.y / config.TILE)
+end function
+teleportTest = function(frame, g)
+	if g.state != "playing" then return
+	T = config.TILE
+	lv = g.level
+	if frame == 1800 then
+		globals.keysDown = {}
+		globals.teleHero = null
+		if g.levelNum != 2 then
+			print "  teleport test: on level " + g.levelNum + ", not 2; skipped"
+			return
+		end if
+		for q in g.players
+			if q.state == "alive" and teleHero == null then globals.teleHero = q
+		end for
+		if teleHero == null then return
+		for q in g.players
+			q.releaseCells
+		end for
+		pad = lv.pads["3"]
+		teleHero.place (pad[0] - 1.5) * T, (pad[1] + 0.5) * T
+		for q in g.players
+			if q != teleHero and q.state == "alive" then
+				spot = lv.openSpotNear(teleHero.x - T, teleHero.y + 2 * T, @g.spotIsFree)  // (out of the way)
+				q.place spot[0], spot[1]
+			end if
+		end for
+		// clear monsters away from pad 4 (else the hero lands beside it)
+		p4 = lv.pads["4"]
+		for e in g.enemies
+			if abs(e.x - (p4[0] + 0.5) * T) < 3 * T and abs(e.y - (p4[1] + 0.5) * T) < 3 * T then
+				e.releaseCells
+				e.dead = true
+			end if
+		end for
+		globals.teleSeen = false
+		keysDown[heroKeys[teleHero.heroIndex].right] = 1
+	end if
+	if teleHero == null then return
+	p = teleHero
+	if p.state == "teleporting" then globals.teleSeen = true
+	if frame == 1835 then keysDown.remove heroKeys[p.heroIndex].right
+	if frame == 1876 then
+		dest = lv.pads["4"]
+		print "  teleport test: " + p.hero.name + " stepped on pad 3 (unlinked); now " + p.state + " at " + tileOf(p) + " (pad 4 is " + dest.join(",") + ")"
+		if not teleSeen then fail frame, "pad 3 did not teleport"
+		if tileOf(p) != dest.join(",") then fail frame, "pad 3 did not send the hero to pad 4"
+	end if
+	if frame == 1885 then
+		dest = lv.pads["4"]
+		if tileOf(p) != dest.join(",") or p.state != "alive" then fail frame, "hero bounced off the arrival pad"
+		// now pad 1, whose partner is too far away for the team
+		globals.teleSeen = false
+		pad = lv.pads["1"]
+		for q in g.players
+			q.releaseCells
+		end for
+		p.onPad = false
+		p.place (pad[0] + 0.5) * T, (pad[1] + 0.5) * T
+		for q in g.players
+			if q != p and q.state == "alive" then
+				spot = lv.openSpotNear(p.x + T, p.y, @g.spotIsFree)
+				q.place spot[0], spot[1]
+			end if
+		end for
+		g.updateCamera true
+	end if
+	if frame == 1895 then
+		others = 0
+		for q in g.players
+			if q != p and q.state == "alive" then others += 1
+		end for
+		print "  teleport test: on pad 1 with " + others + " teammates: " + p.state + " at " + tileOf(p)
+		if others and teleSeen then fail frame, "pad 1 split up the team"
+		// set the teammates aside, and it should work
+		globals.teleAside = {}
+		for q in g.players
+			if q != p then
+				teleAside[q.heroIndex] = q.state
+				q.releaseCells
+				q.state = "exited"
+			end if
+		end for
+	end if
+	if frame == 1935 then
+		dest = lv.pads["2"]
+		inView = g.inView(p.x, p.y, -T)
+		print "  teleport test: alone on pad 1: now " + p.state + " at " + tileOf(p) + " (pad 2 is " + dest.join(",") + "); on screen: " + inView
+		if tileOf(p) != dest.join(",") then fail frame, "pad 1 did not send a lone hero to pad 2"
+		if not inView then fail frame, "camera did not follow the teleport"
+		for q in g.players
+			if teleAside.hasIndex(q.heroIndex) then
+				q.state = teleAside[q.heroIndex]
+				if q.state == "alive" then g.placeNearTeam q
+			end if
+		end for
+		globals.teleHero = null
+	end if
+end function
+
 // Fast-forward the level clock to check the doors-open and walls-become-exits
 // safety valve.
 countTiles = function(g, t)
@@ -442,7 +550,7 @@ end function
 checkGrid = function(g, frame)
 	movers = []
 	for p in g.players
-		if p.state == "alive" then movers.push p
+		if p.state == "alive" or (p.state == "teleporting" and p.claims != null) then movers.push p
 	end for
 	for e in g.enemies
 		if not e.dead then movers.push e
@@ -518,7 +626,7 @@ globals.testDriver = function(frame)
 		press heroKeys[2].fire    // Wizard and Elf join
 		press heroKeys[3].fire
 	end if
-	quiet = (frame >= 5000 and frame < 5800) or (frame >= 1480 and frame <= 1700) or (frame >= 2100 and frame <= 2199)
+	quiet = (frame >= 5000 and frame < 5800) or (frame >= 1480 and frame <= 1700) or (frame >= 2100 and frame <= 2199) or (frame >= 1800 and frame <= 1935)
 	if frame > 400 and not quiet then randomInput frame
 	if frame == 5000 then
 		keysDown = {}
@@ -536,6 +644,7 @@ globals.testDriver = function(frame)
 	if frame == 1200 and g.players then g.players[0].health = 1   // force a death...
 	if frame == 1300 and g.players then press heroKeys[g.players[0].heroIndex].fire  // ...and continue
 	if frame >= 1490 and frame <= 1700 then exitTest frame, g
+	if frame >= 1800 and frame <= 1935 then teleportTest frame, g
 	if frame == 2000 and g.players then g.players[-1].health = 1 // a death with no continue
 	if frame >= 2100 and frame <= 2170 then meleeGeneratorTest frame, g
 	if frame >= 2172 and frame <= 2199 then wallTest frame, g

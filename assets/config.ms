@@ -47,3 +47,7 @@ WALL_HITS = 3           // shots it takes to knock down a breakable wall
 // Gauntlet's safety valve, so a team that wasted its keys can't get stuck:
 DOORS_OPEN_TIME = 240   // seconds on a level before every door opens
 WALLS_EXIT_TIME = 480   // seconds on a level before every wall becomes an exit
+
+// Teleporter pads: seconds to vanish from one pad, and to reappear at the other
+TELEPORT_OUT_TIME = 0.35
+TELEPORT_IN_TIME = 0.35

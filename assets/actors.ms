@@ -159,7 +159,7 @@ Player.score = 0
 Player.health = 0
 Player.keys = 0
 Player.potions = 0
-Player.state = "alive"    // "alive", "exiting", "exited", "continue", or "out"
+Player.state = "alive"    // "alive", "teleporting", "exiting", "exited", "continue", or "out"
 Player.continueTimer = 0
 Player.fireCooldown = 0
 Player.meleeCooldown = 0
@@ -173,6 +173,10 @@ Player.warnedVeryLow = false
 Player.exitTime = 0
 Player.exitX = 0
 Player.exitY = 0
+Player.onPad = false      // standing on the teleporter pad we arrived at (or one that can't fire)
+Player.teleTime = 0
+Player.teleArrived = false
+Player.teleDest = null
 
 makePlayer = function(heroIndex, x, y)
 	p = (new Player).init(x, y)
@@ -191,6 +195,10 @@ Player.update = function(dt)
 	end if
 	if self.state == "exiting" then
 		self.updateExiting dt
+		return
+	end if
+	if self.state == "teleporting" then
+		self.updateTeleporting dt
 		return
 	end if
 	if self.state != "alive" then return
@@ -246,6 +254,56 @@ Player.update = function(dt)
 	self.checkPickups
 	self.checkDoors
 	if game.level.tileAt(self.x, self.y) == "X" then self.startExit
+	self.checkTeleporter
+end function
+
+// Teleporter pads: step onto one to vanish in a puff of snow and reappear
+// on its destination pad.  You have to step off a pad before it will send
+// you anywhere, so you don't bounce straight back from the one you arrive
+// on.  With teammates, a pad only works if the whole team would still fit
+// on one screen afterward (players can't leave the screen).
+Player.checkTeleporter = function
+	lv = game.level
+	t = lv.tileAt(self.x, self.y)
+	if not dungeon.isPad(t) then
+		self.onPad = false
+		return
+	end if
+	if self.onPad then return
+	dest = lv.padDestination(t)
+	if dest == null then return
+	x = (dest[0] + 0.5) * T
+	y = (dest[1] + 0.5) * T
+	if not game.teamFits(self, x, y) then return
+	self.releaseCells
+	self.state = "teleporting"
+	self.teleTime = 0
+	self.teleArrived = false
+	self.teleDest = [x, y]
+	addSnowPuff self.x, self.y - sprites.CHAR_FOOT_OFFSET, false
+	audio.playAt "teleport", self.x
+end function
+
+Player.updateTeleporting = function(dt)
+	self.teleTime += dt
+	if self.teleArrived then
+		if self.teleTime >= config.TELEPORT_IN_TIME then self.state = "alive"
+		return
+	end if
+	if self.teleTime < config.TELEPORT_OUT_TIME then return
+	// arrive on the pad, or next to it if someone's standing there
+	// (if there's no room at all yet, wait in transit)
+	spot = self.teleDest
+	if not game.spotIsFree(spot[0], spot[1]) then
+		spot = game.level.openSpotNear(spot[0], spot[1], @game.spotIsFree)
+		if not game.spotIsFree(spot[0], spot[1]) then return
+	end if
+	self.place spot[0], spot[1]
+	self.teleArrived = true
+	self.teleTime = 0
+	self.onPad = true
+	addSnowPuff self.x, self.y - sprites.CHAR_FOOT_OFFSET, true
+	audio.playAt "teleportIn", self.x
 end function
 
 // Step onto an exit: spin down into it, then wait (safely out of the level)
@@ -405,6 +463,17 @@ Player.draw = function
 		f = min(1, self.exitTime / EXIT_SPIN_TIME)
 		sprites.drawRotated self.hero.sprite, 0, self.dir, self.x, self.y - sprites.CHAR_FOOT_OFFSET * (1 - f),
 		  1 - f, f * 720
+		return
+	end if
+	if self.state == "teleporting" then
+		if self.teleArrived then
+			f = min(1, self.teleTime / config.TELEPORT_IN_TIME)
+		else
+			f = max(0, 1 - self.teleTime / config.TELEPORT_OUT_TIME)
+		end if
+		if f <= 0 then return
+		sprites.drawScaled self.hero.sprite, 0, self.dir, self.x, self.y - sprites.CHAR_FOOT_OFFSET,
+		  0.5 + f * 0.5, [200 + 55 * f, 230 + 25 * f, 255, 255 * f]
 		return
 	end if
 	if self.state != "alive" then return
@@ -1089,9 +1158,16 @@ end function
 
 SheetEffect = new Effect
 SheetEffect.row = 0
+SheetEffect.reverse = false   // play the frames backward
+SheetEffect.scale = 1
 SheetEffect.draw = function
 	frame = min(floor(self.age / self.life * sprites.EFFECT_FRAMES), sprites.EFFECT_FRAMES - 1)
-	sprites.draw "effects", frame, self.row, self.x, self.y
+	if self.reverse then frame = sprites.EFFECT_FRAMES - 1 - frame
+	if self.scale == 1 then
+		sprites.draw "effects", frame, self.row, self.x, self.y
+	else
+		sprites.drawScaled "effects", frame, self.row, self.x, self.y, self.scale
+	end if
 end function
 
 addPoof = function(x, y)
@@ -1100,6 +1176,19 @@ addPoof = function(x, y)
 	e.y = y
 	e.row = sprites.EFFECT_ROWS.poof
 	e.life = 0.3
+	game.effects.push e
+end function
+
+// A burst of snow (a teleporter departure), or with `inward`, snow
+// gathering together (an arrival).
+addSnowPuff = function(x, y, inward)
+	e = new SheetEffect
+	e.x = x
+	e.y = y
+	e.row = sprites.EFFECT_ROWS.snow
+	e.reverse = inward
+	e.scale = 1.75
+	if inward then e.life = config.TELEPORT_IN_TIME else e.life = config.TELEPORT_OUT_TIME + 0.1
 	game.effects.push e
 end function
 

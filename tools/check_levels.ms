@@ -5,7 +5,8 @@
 // For each level, it tries every order in which the team could open doors
 // (a key opens one whole connected door), and looks for a "dead end": a set
 // of opened doors that leaves no exit reachable and no keys left to spend.
-// Generators count as passable, since they can be destroyed.
+// Generators count as passable, since they can be destroyed, and teleporter
+// pads lead to their destinations.
 //
 // Run from the project folder (no window needed):
 //     ./raylib-miniscript tools/check_levels.ms [levelNumber]
@@ -66,6 +67,10 @@ explore = function(lv, info, keyCells, opened)
 		end if
 		seen[k] = 1
 		if t == "X" then result.exit = true
+		if dungeon.isPad(t) then
+			dest = lv.padDestination(t)
+			if dest then stack.push dest
+		end if
 		if keyCells.hasIndex(k) then result.keys += 1
 		stack.push [p[0] + 1, p[1]]
 		stack.push [p[0] - 1, p[1]]

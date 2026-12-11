@@ -5,7 +5,8 @@
 //   D  door (a key opens the whole connected door)
 //   %  breakable wall: players can shoot it down (config.WALL_HITS shots)
 //   X  exit to the next level
-//   1-4  player start positions
+//   @  where the players start (they're placed on free tiles around it)
+//   0-9  teleporter pads (see below)
 // Every other character is looked up in the legend (defaultLegend below,
 // plus any ";define" lines in the file) to find what to spawn there.
 //
@@ -14,6 +15,11 @@
 //   ;define t = TrashPile 3      (char = kind level)
 //   ;define & = Treasure 1 hidden   (a breakable wall with this hidden inside;
 //                                   revealed when the wall is shot down)
+//
+// Teleporter links go above the map too (the ";" is optional):
+//   3 -> 7     pad 3 sends you to pad 7 (one way)
+//   3 <-> 7    pads 3 and 7 send you to each other
+// A pad with no link sends you to the nearest other pad, as in Gauntlet.
 
 T = config.TILE
 
@@ -51,6 +57,8 @@ Level.spawns = null   // list of maps: {kind, level, x, y, col, row}
 Level.hidden = null   // "col,row" -> spawn map, for things inside breakable walls
 Level.wallHits = null // "col,row" -> shots a breakable wall has taken
 Level.wallFlash = null // "col,row" -> time (GetTime) until which it flashes
+Level.pads = null     // digit -> [col, row] of that teleporter pad
+Level.links = null    // digit -> digit of the pad it sends you to
 
 strip = function(s)
 	while s and (s[0] == " " or s[0] == char(9))
@@ -78,6 +86,26 @@ parseDefine = function(line, legend)
 	legend[ch] = [words[0], lvl, hidden]
 end function
 
+// If `line` is a teleporter link ("3 -> 7" or "3 <-> 7", with or without
+// a leading ";"), add it to `links` and return true.
+parseLink = function(line, links)
+	s = strip(line)
+	if s and s[0] == ";" then s = strip(s[1:])
+	twoWay = s.indexOf("<->") != null
+	if twoWay then parts = s.split("<->") else parts = s.split("->")
+	if parts.len != 2 then return false
+	a = strip(parts[0])
+	b = strip(parts[1])
+	if a.len != 1 or b.len != 1 or a < "0" or a > "9" or b < "0" or b > "9" then return false
+	links[a] = b
+	if twoWay then links[b] = a
+	return true
+end function
+
+isPad = function(t)
+	return t >= "0" and t <= "9" and t.len == 1
+end function
+
 load = function(path)
 	lines = file.readLines(path)
 	if not lines isa list then return null
@@ -87,11 +115,14 @@ load = function(path)
 	lv.hidden = {}
 	lv.wallHits = {}
 	lv.wallFlash = {}
-	starts = {}
+	lv.pads = {}
+	lv.links = {}
+	starts = []
 	legend = defaultLegend + {}
 	mapLines = []
 	for line in lines
 		if line and line[-1] == char(13) then line = line[:-1]
+		if not mapLines and parseLink(line, lv.links) then continue
 		if line and line[0] == ";" then
 			if line.indexOf(";name:") == 0 then lv.name = strip(line[6:])
 			if line.indexOf(";define") == 0 then parseDefine line, legend
@@ -114,15 +145,18 @@ load = function(path)
 			if col < line.len then c = line[col]
 			x = (col + 0.5) * T
 			y = (row + 0.5) * T
-			if c >= "1" and c <= "4" then
-				starts[c.val] = [x, y]
+			if c == "@" then
+				starts.push [x, y]
 				c = "."
+			else if isPad(c) then
+				if lv.pads.hasIndex(c) then print "Teleporter " + c + " appears twice in " + path + "; using the first"
+				if not lv.pads.hasIndex(c) then lv.pads[c] = [col, row]
 			else if c == " " then
 				c = "."
 			else if "#.DX%".indexOf(c) == null then
 				def = mapGet(legend, c)
 				if def == null then
-					print "Unknown map character '" + c + "' at " + col + "," + row + " in " + path + " (built in: # wall, % breakable wall, D door, X exit, 1-4 starts; anything else needs a ;define line)"
+					print "Unknown map character '" + c + "' at " + col + "," + row + " in " + path + " (built in: # wall, % breakable wall, D door, X exit, @ start, 0-9 teleporters; anything else needs a ;define line)"
 					c = "."
 				else
 					sp = {"kind":def[0], "level":def[1], "x":x, "y":y, "col":col, "row":row}
@@ -139,11 +173,16 @@ load = function(path)
 		end for
 		lv.tiles.push rowTiles
 	end for
-	lv.starts = []
-	for i in starts.indexes.sort
-		lv.starts.push starts[i]
+	lv.starts = starts
+	if not lv.starts then
+		print "No @ start in " + path
+		lv.starts.push [1.5 * T, 1.5 * T]
+	end if
+	for a in lv.links.indexes
+		if not lv.pads.hasIndex(a) then print "Teleporter link from " + a + ", but there's no pad " + a + " in " + path
+		b = lv.links[a]
+		if not lv.pads.hasIndex(b) then print "Teleporter link " + a + " -> " + b + ", but there's no pad " + b + " in " + path
 	end for
-	if not lv.starts then lv.starts.push [1.5 * T, 1.5 * T]
 	return lv
 end function
 
@@ -163,6 +202,27 @@ end function
 
 Level.isSolid = function(col, row)
 	return SOLID.hasIndex(self.tile(col, row))
+end function
+
+// Where teleporter pad `digit` sends you: the pad named in its link, or
+// else the nearest other pad.  Returns [col, row], or null if nowhere.
+Level.padDestination = function(digit)
+	b = mapGet(self.links, digit)
+	if b != null and self.pads.hasIndex(b) then return self.pads[b]
+	from = self.pads[digit]
+	best = null
+	bestD2 = 0
+	for d in self.pads.indexes
+		if d == digit then continue
+		p = self.pads[d]
+		d2 = (p[0] - from[0])^2 + (p[1] - from[1])^2
+		if best == null or d2 < bestD2 or (d2 == bestD2 and d < bestDigit) then
+			best = p
+			bestD2 = d2
+			bestDigit = d
+		end if
+	end for
+	return best
 end function
 
 Level.pixelWidth = function; return self.cols * T; end function
@@ -286,6 +346,8 @@ Level.draw = function(camX, camY, viewW, viewH)
 				sprites.drawAt "tiles", tc.door, 0, x, y
 			else if t == "X" then
 				sprites.drawAt "tiles", tc.exit, 0, x, y
+			else if isPad(t) then
+				sprites.drawAt "tiles", tc.teleporter, 0, x, y
 			else
 				sprites.drawAt "tiles", (col * 7 + row * 13) % 4, 0, x, y
 			end if
