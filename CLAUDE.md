@@ -16,7 +16,7 @@ From this folder:
 - `./raylib-miniscript gfx-work/tiles/THEME.ms`: regenerate one theme's tile sheet, `assets/sprites/tiles_THEME.png` (themes: `sprites.THEME_NAMES`; shared code in `gfx-work/tilekit.ms`)
 - `./raylib-miniscript gfx-work/preview_tiles.ms THEME OUT.png` (or `all OUTDIR`): draw a test map in a theme's tiles, with some characters for scale (use the scratchpad)
 - `./raylib-miniscript gfx-work/zoom_image.ms IN.png OUT.png [SCALE] [X Y W H]`: save an enlarged (and optionally cropped) copy of an image, for a close look at a sheet (no window needed)
-- `./raylib-miniscript tools/make_standin_sounds.ms`: regenerate stand-in sound effects
+- `./raylib-miniscript tools/make_standin_sounds.ms [NAME ...]`: regenerate stand-in sound effects (all of them, or just the ones named)
 - `./raylib-miniscript assets/bgm.ms`: chiptune jukebox for the MIDI songs in `assets/bgm` (`--info` prints song stats with no window; `--wav NAME OUT.wav [SECONDS]` renders a song to a file)
 
 `raylib-miniscript` is a symlink to the engine build in `../raylib-miniscript`;
@@ -34,7 +34,7 @@ its API is in `../raylib-miniscript/API_DOC.md`.
 - `dungeon.ms`: level file parsing, tile queries, tile drawing (each level's `;theme:` picks its tile sheet)
 - `actors.ms`: players, enemies, generators, shots, items, effects. Collision uses a Gauntlet-style occupancy grid (`Actor.blockerAt`, `claimCells`, `tryMove`): always move actors with `tryMove` or `place`, and call `releaseCells` when one leaves play, or the grid goes stale. The headless test checks the grid's invariants.
 - `hud.ms`: status panel and on-screen messages
-- `levels/levelNN.txt`: ASCII maps
+- `levels/levelNN.txt`: ASCII maps (the legend, including `;define`, `;trap` and teleporter links, is in the header of `dungeon.ms`)
 
 ## MiniScript 2 gotchas found so far
 

@@ -35,11 +35,14 @@ This is a Christmas-themed Gauntlet clone, to be played by the family on Christm
 | Exploding Snow Goon | hazard snow pile (`E`; monster `e`), which spawns slowly | very fat, in an orange safety vest. Waddles toward the nearest player; when it gets close, it lights its fuse, swells and flashes for 0.6 s, then explodes, hurting every player (50 at level 1, +50% per level) and monster (3 HP per level) within 56 px. It explodes when killed too, so shoot it from a distance; whoever killed it gets the points for monsters the blast kills, and a blast sets off other exploding goons |
 | Christmas Spider | spider nest (`W`; monster `w`) | a quick swarmer that spins a web on the tile it stands on every few seconds (bare floor only; at most `MAX_WEBS` per level). Spiders walk through webs; other monsters treat them as walls; shots (players' and monsters') fly through. A player whose center steps into a webbed tile is stuck: they can turn but not move, and pressing fire tears at the web instead of shooting, doing their shot damage every `WEB_TEAR_DELAY` (0.25 s). `WEB_HP` (8) damage clears it and frees them: about 0.5 s for the Warrior, 1.75 s for the Elf |
 
+## Traps (done)
+
+A trap is a pressure plate (`^` in a level map) that makes every trap wall (`=`) vanish, in a puff of dust, when a player steps on it. It works once: all of a trap's plates disappear when it's sprung. A level can have more trap groups, each with its own pair of characters, set with a line like `;trap ! opens ~`. Monsters don't spring traps. Trap walls look and act like plain walls until then. `tools/check_levels.ms` counts a trap as sprung as soon as the team can reach one of its plates.
+
 ## Planned features (definitely in)
 
 Not implemented yet. Each one needs a map character, a stand-in sprite, and a sound.
 
-- **Traps:** floor squares that make sections of wall vanish. The level file needs a way to say which walls each trap opens, such as a `;trap` line.
 - **"It"** (from Gauntlet II): a creature or object that tags the player who touches it. While a player is "It", every monster ignores the other players and goes after them. A player passes It on by touching another player. It also ends when the level ends. Open question: a Christmas theme, such as a "Naughty List" tag or mistletoe.
 
 ## Decisions (2026-12-11)
