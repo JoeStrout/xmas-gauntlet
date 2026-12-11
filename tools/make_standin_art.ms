@@ -700,10 +700,37 @@ drawSpiderNest = function(f)
 	end for
 end function
 
+drawTangledLights = function(f)
+	wire = shade([60, 160, 75, 255], f)
+	// a wall outlet in the corner, with the plug in it
+	rect 22, 22, 9, 9, shade([225, 220, 205, 255], f)
+	rect 25, 24, 1, 2, black
+	rect 28, 24, 1, 2, black
+	rect 24, 27, 5, 4, shade([60, 60, 60, 255], f)
+	line 26, 27, 20, 22, 2, wire
+	// a knot of wire, loops on loops
+	for loop in [[14, 14, 9], [12, 18, 7], [18, 12, 6], [16, 19, 8], [10, 12, 5]]
+		ring loop[0], loop[1], loop[2], wire
+		ring loop[0], loop[1], loop[2] - 0.8, shade(wire, 0.75)
+	end for
+	line 4, 25, 13, 21, 1, wire
+	line 3, 6, 9, 11, 1, wire
+	// unlit bulbs (the game lights them up)
+	for b in sprites.LIGHT_BULBS
+		c = b[2]
+		circle b[0], b[1], 2, shade([c[0] * 0.45, c[1] * 0.45, c[2] * 0.45, 255], f)
+		pixel b[0], b[1] - 2, shade([140, 140, 120, 255], f)
+	end for
+	// sparks at the plug
+	pixel 21, 20, [255, 240, 120, 255]
+	pixel 19, 21, [255, 255, 255, 255]
+	pixel 22, 19, [255, 200, 60, 255]
+end function
+
 genDrawers = {"trashPile":@drawTrashPile, "gingerbreadHouse":@drawGingerbreadHouse,
   "grinchCave":@drawGrinchCave, "toyChest":@drawToyChest, "snowPile":@drawSnowPile,
   "toyFort":@drawToyFort, "mutantSnowPile":@drawMutantSnowPile, "hazardSnowPile":@drawHazardSnowPile,
-  "spiderNest":@drawSpiderNest}
+  "spiderNest":@drawSpiderNest, "tangledLights":@drawTangledLights}
 
 newSheet "generators"
 for row in range(0, sprites.GENERATOR_NAMES.len - 1)

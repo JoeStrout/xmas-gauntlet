@@ -28,6 +28,7 @@ them with a real sound of the same name.
 | stuck | a player is caught in a spiderweb |
 | webHit | a stuck player tears at the web |
 | webBreak | the web gives way and the player is free |
+| spark | tangled lights spit out a burst of gremlins |
 | playerHurt | a player takes damage |
 | playerDie | a player's health runs out |
 | food | cookies & milk picked up |

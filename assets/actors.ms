@@ -578,8 +578,7 @@ Enemy.update = function(dt)
 	// (No pathfinding: getting stuck behind walls is part of the game.)
 	angle = atan(dy, dx) / (pi / 4) + 2     // compass direction, 0-8 (fractional)
 	want = (round(angle) + 8) % 8
-	reach = self.body + target.body + 6
-	if abs(dx) < reach and abs(dy) < reach then
+	if self.against(target) then
 		self.faceToward want, dt
 		if self.attackTimer <= 0 then
 			self.attack target
@@ -620,6 +619,26 @@ Enemy.move = function(dir, side, dt)
 		return d
 	end for
 	return null
+end function
+
+// Are we up against player `p`: within `gap` of their box, or right next
+// to them on the grid (so the cells they hold are all that keeps us apart)?
+// Grid neighbors can be up to nearly a cell apart, since nobody may enter a
+// cell someone else's box touches.
+Enemy.against = function(p, gap=6)
+	dx = p.x - self.x
+	dy = p.y - self.y
+	reach = self.body + p.body + gap
+	if abs(dx) < reach and abs(dy) < reach then return true
+	if abs(dx) >= reach + T or abs(dy) >= reach + T then return false
+	// would a small step toward them run into them?
+	sx = sign(round(dx)) * 4
+	sy = sign(round(dy)) * 4
+	for probe in [[sx, 0], [0, sy], [sx, sy]]
+		if probe[0] == 0 and probe[1] == 0 then continue
+		if refEquals(self.blockerAt(self.x + probe[0], self.y + probe[1]), p) then return true
+	end for
+	return false
 end function
 
 Enemy.attack = function(player)
@@ -740,10 +759,9 @@ ToySoldier.update = function(dt)
 		dx = target.x - self.x
 		dy = target.y - self.y
 		dist = sqrt(dx * dx + dy * dy)
-		reach = self.body + target.body + 6
 		tol = self.lineTolerance
 		lined = abs(dx) < tol or abs(dy) < tol or abs(abs(dx) - abs(dy)) < tol
-		if lined and dist > reach * 1.5 and dist < self.range then
+		if lined and dist < self.range and not self.against(target, 12) then
 			self.aimDir = sprites.dirIndex(dx, dy)
 			self.dir = self.aimDir
 			self.aiming = self.aimTime
@@ -794,8 +812,7 @@ SnowGoon.update = function(dt)
 	side = 1
 	if angle - round(angle) < 0 then side = -1
 	// cornered?  then fight
-	reach = self.body + target.body + 6
-	if abs(dx) < reach and abs(dy) < reach then
+	if self.against(target) then
 		self.faceToward toward, dt
 		if self.attackTimer <= 0 then
 			self.attack target
@@ -932,8 +949,7 @@ ExplodingSnowGoon.update = function(dt)
 	end if
 	target = game.nearestPlayer(self.x, self.y)
 	if target then
-		reach = self.body + target.body + self.triggerGap
-		if abs(target.x - self.x) < reach and abs(target.y - self.y) < reach then
+		if self.against(target, self.triggerGap) then
 			self.fuse = self.fuseTime
 			self.dir = sprites.dirIndex(target.x - self.x, target.y - self.y)
 			audio.playAt "fuse", self.x, 0.7
@@ -1010,26 +1026,37 @@ Generator.level = function
 	return raylib.Clamp(ceil(self.hp / self.hpPerLevel), 1, 3)
 end function
 
+NEIGHBORS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]
+
+// How many monsters to spawn each time (most generators: one at a time).
+Generator.burstSize = function
+	return 1
+end function
+
 Generator.update = function(dt)
 	self.timer -= dt
 	if self.timer > 0 then return
 	self.timer = self.interval * (0.6 + rnd * 0.8)
-	if game.enemies.len >= config.MAX_ENEMIES then return
-	// try a few random neighboring tiles
-	for attempt in range(1, 4)
-		dc = floor(rnd * 3) - 1
-		dr = floor(rnd * 3) - 1
-		if dc == 0 and dr == 0 then continue
-		col = self.col + dc
-		row = self.rowInMap + dr
+	want = self.burstSize
+	made = 0
+	// try the neighboring tiles, in random order
+	NEIGHBORS.shuffle
+	for d in NEIGHBORS
+		if made >= want or game.enemies.len >= config.MAX_ENEMIES then break
+		col = self.col + d[0]
+		row = self.rowInMap + d[1]
 		if game.level.tile(col, row) != "." then continue
 		e = (new self.spawnKind).init((col + 0.5) * T, (row + 0.5) * T).setLevel(self.level)
 		if e.blockerAt(e.x, e.y) != null then continue
 		e.claimCells
 		game.enemies.push e
-		return
+		made += 1
 	end for
+	if made then self.spawned made
 end function
+
+// Called after spawning `n` monsters (for effects).
+Generator.spawned = function(n); end function
 
 Generator.hit = function(damage, attacker)
 	pointsLevel = self.level
@@ -1097,6 +1124,34 @@ SpiderNest = new Generator
 SpiderNest.row = sprites.GENERATOR_NAMES.indexOf("spiderNest")
 SpiderNest.spawnKind = Spider
 SpiderNest.interval = 4
+
+// Tangled Christmas lights: spits out gremlins in bursts of 2 or 3, with a
+// crackle of sparks, then rests a while.  Its bulbs blink, and fewer stay
+// lit as it takes damage.
+TangledLights = new Generator
+TangledLights.row = sprites.GENERATOR_NAMES.indexOf("tangledLights")
+TangledLights.spawnKind = Gremlin
+TangledLights.interval = 5         // seconds between bursts
+TangledLights.burstSize = function
+	return 2 + floor(rnd * 2)
+end function
+TangledLights.spawned = function(n)
+	addSparkle self.x, self.y
+	audio.playAt "spark", self.x, 0.6
+end function
+TangledLights.draw = function
+	super.draw
+	// light up some bulbs (2 per level), each blinking at its own pace
+	t = raylib.GetTime
+	bulbs = sprites.LIGHT_BULBS
+	for i in range(0, min(self.level * 2, bulbs.len) - 1, 1)
+		b = bulbs[i]
+		if (t * (1.3 + i * 0.37) + i * 0.6) % 1 < 0.3 then continue
+		c = b[2]
+		raylib.DrawCircle self.x - 16 + b[0], self.y - 16 + b[1], 2.5, [c[0], c[1], c[2], 90]
+		raylib.DrawCircle self.x - 16 + b[0], self.y - 16 + b[1], 1.5, c
+	end for
+end function
 
 HazardSnowPile = new Generator     // spawns Exploding Snow Goons, slowly
 HazardSnowPile.row = sprites.GENERATOR_NAMES.indexOf("hazardSnowPile")
@@ -1456,7 +1511,8 @@ kinds = {"Bug":Bug, "Gremlin":Gremlin, "Gingerbread":Gingerbread, "Grinch":Grinc
   "GrinchCave":GrinchCave, "ToyChest":ToyChest, "SnowGoon":SnowGoon, "ToySoldier":ToySoldier,
   "SnowPile":SnowPile, "ToyFort":ToyFort, "MutantSnowGoon":MutantSnowGoon,
   "ExplodingSnowGoon":ExplodingSnowGoon, "MutantSnowPile":MutantSnowPile,
-  "HazardSnowPile":HazardSnowPile, "Spider":Spider, "SpiderNest":SpiderNest, "Food":Food, "Treasure":Treasure,
+  "HazardSnowPile":HazardSnowPile, "Spider":Spider, "SpiderNest":SpiderNest,
+  "TangledLights":TangledLights, "Food":Food, "Treasure":Treasure,
   "Key":Key, "Potion":Potion}
 
 // Make the object for a level spawn point, and add it to the right list.

@@ -45,6 +45,7 @@ defaultLegend.N = ["ToyChest", 1]
 defaultLegend.S = ["SnowPile", 1]
 defaultLegend.B = ["ToyFort", 1]
 defaultLegend.W = ["SpiderNest", 1]
+defaultLegend.M = ["TangledLights", 1]
 defaultLegend.U = ["MutantSnowPile", 1]
 defaultLegend.E = ["HazardSnowPile", 1]
 defaultLegend.F = ["Food", 1]
@@ -53,7 +54,7 @@ defaultLegend.K = ["Key", 1]
 defaultLegend.P = ["Potion", 1]
 
 GENERATOR_KINDS = {"TrashPile":1, "GingerbreadHouse":1, "GrinchCave":1, "ToyChest":1,
-  "SnowPile":1, "ToyFort":1, "MutantSnowPile":1, "HazardSnowPile":1, "SpiderNest":1}
+  "SnowPile":1, "ToyFort":1, "MutantSnowPile":1, "HazardSnowPile":1, "SpiderNest":1, "TangledLights":1}
 
 Level = {}
 Level.name = ""

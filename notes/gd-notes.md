@@ -25,7 +25,7 @@ This is a Christmas-themed Gauntlet clone, to be played by the family on Christm
 | Monster | Spawned by | Notes |
 |---------|-----------|-------|
 | Bug | trash pile | slow, weak |
-| Gremlin | (none yet; placed directly) | fast, darts erratically |
+| Gremlin | tangled Christmas lights (`M`; monster `m`) | fast, darts erratically. The tangled lights spawn them in bursts of 2 or 3, with a crackle of sparks, then rest about 5 s. Their bulbs blink, and fewer stay lit as they take damage |
 | Gingerbread man | gingerbread house | fast, weak |
 | Grinch | Grinch cave | slower, 2 HP per level, hits hard |
 | Nutcracker | toy chest | slow, 3 HP per level, armor absorbs 1 damage per hit |
@@ -39,14 +39,14 @@ This is a Christmas-themed Gauntlet clone, to be played by the family on Christm
 
 Not implemented yet. Each one needs a map character, a stand-in sprite, and a sound.
 
-- **Destructible walls:** *(implemented)* `%` in a map is a breakable wall, shown as a cracked ice block. Only players' shots damage it: not melee, and not magic. It flashes when hit and falls after `WALL_HITS` shots (3), one block at a time, leaving floor. Monsters can't pass it until then. A wall can hide something, revealed when it falls: a `;define` line such as `;define & = Treasure 1 hidden` makes `&` (or any character you choose) a breakable wall with a treasure inside. This works for any kind, including monsters and generators. We couldn't confirm the arcade's exact hit count, so it's a tunable guess.
-- **Teleport pads:** *(implemented)* digits `0`–`9` in a map are teleporter pads, up to 10 per level. Link lines above the map say where each goes: `3 -> 7` (one way) or `3 <-> 7` (both ways). A pad with no link sends you to the nearest other pad, as in Gauntlet. Stepping on one, a player vanishes in a puff of snow (`TELEPORT_OUT_TIME`) and reappears at the other pad as the snow gathers back (`TELEPORT_IN_TIME`), safe from harm in between. You must step off the pad you arrive on before it will send you anywhere. If someone is standing on the destination pad, you appear beside it. With teammates, a pad works only if the whole team would still fit on one screen afterward, since players can't leave the screen; otherwise it does nothing until the team gathers closer. Monsters and shots ignore pads. Open question: should monsters use them too?
-- **Start position:** `@` marks where the players start; they're placed on free tiles around it. (Digits were the starts once, but are now the pads.)
-- **Traps:** floor squares that open a door when a player steps on one, for surprise rooms full of monsters, or shortcuts. (In Gauntlet, traps made sections of wall vanish; we may want that variant too.) The level file needs a way to say which door each trap opens, such as a `;trap` line pairing a trap with a door.
+- **Traps:** floor squares that make sections of wall vanish. The level file needs a way to say which walls each trap opens, such as a `;trap` line.
 - **"It"** (from Gauntlet II): a creature or object that tags the player who touches it. While a player is "It", every monster ignores the other players and goes after them. A player passes It on by touching another player. It also ends when the level ends. Open question: a Christmas theme, such as a "Naughty List" tag or mistletoe.
 
 ## Decisions (2026-12-11)
 
+- **Destructible walls:** `%` in a map is a breakable wall, shown as a cracked ice block. Only players' shots damage it: not melee, and not magic. It flashes when hit and falls after `WALL_HITS` shots (3), one block at a time, leaving floor. Monsters can't pass it until then. A wall can hide something, revealed when it falls: a `;define` line such as `;define & = Treasure 1 hidden` makes `&` (or any character you choose) a breakable wall with a treasure inside. This works for any kind, including monsters and generators. We couldn't confirm the arcade's exact hit count, so it's a tunable guess.
+- **Teleport pads:** digits `0`–`9` in a map are teleporter pads, up to 10 per level. Link lines above the map say where each goes: `3 -> 7` (one way) or `3 <-> 7` (both ways). A pad with no link sends you to the nearest other pad, as in Gauntlet. Stepping on one, a player vanishes in a puff of snow (`TELEPORT_OUT_TIME`) and reappears at the other pad as the snow gathers back (`TELEPORT_IN_TIME`), safe from harm in between. You must step off the pad you arrive on before it will send you anywhere. If someone is standing on the destination pad, you appear beside it. With teammates, a pad works only if the whole team would still fit on one screen afterward, since players can't leave the screen; otherwise it does nothing until the team gathers closer. Monsters and shots ignore pads. Open question: should monsters use them too?
+- **Start position:** `@` marks where the players start; they're placed on free tiles around it. (Digits were the starts once, but are now the pads.)
 - **Art:** sprite sheets. Stand-in sheets are drawn from simple shapes by `tools/make_standin_art.ms`; the game code assumes sheets only. Layout: `notes/art-spec.md`.
 - **Controls:** four USB gamepads, each tied to one hero (gamepad 1 = Warrior, 2 = Valkyrie, 3 = Wizard, 4 = Elf; change in `config.HERO_GAMEPAD`). Keyboard controls are also on for testing (`config.KEYBOARD_CONTROLS`).
 - **Display:** HDTV; the game draws to a 1920×1080 canvas scaled to fit the window. F11 or Alt+Enter toggles full screen.
@@ -82,7 +82,7 @@ Movement and collision follow Gauntlet's grid algorithm (Ed Logg, GDC 2012 postm
 - A blocked diagonal move slides along the free axis.
 - Character sprites are 48×48, so crowds pack in and overlap a little, as in the arcade.
 - Players who are nearly lined up with an opening get nudged into it, so they don't snag on corners.
-- Monsters walk straight toward the nearest player in 8 directions, with no pathfinding. If that direction is blocked, they try the two neighboring compass directions, the one closer to the true angle first, so crowds spread around obstacles instead of queuing in lines. Getting stuck behind walls is part of the game. Monsters attack when they're adjacent to a player.
+- Monsters walk straight toward the nearest player in 8 directions, with no pathfinding. If that direction is blocked, they try the two neighboring compass directions, the one closer to the true angle first, so crowds spread around obstacles instead of queuing in lines. Getting stuck behind walls is part of the game. Monsters attack when they're adjacent to a player: within 6 px of the player's box, or right beside them on the grid (since nobody may enter a cell another's box touches, grid neighbors can be stopped up to nearly a cell apart).
 
 Keys and doors work as in Gauntlet: a key opens a whole connected door and is used up. Level design rule: whatever doors the team spends its keys on, some exit must stay reachable (`tools/check_levels.ms` checks this). Extra doors are fine when they guard optional rooms. As a safety valve, every door opens after 4 minutes on a level, and every wall becomes an exit after 8 (`DOORS_OPEN_TIME`, `WALLS_EXIT_TIME` in config.ms).
 
@@ -96,7 +96,6 @@ Health starts at 700 and drains 1 per second. Cookies & milk give +100, and pres
 ## Still to do / open questions
 
 - High-score entry (initials). For now, scores are saved under the hero's name in `assets/highscores.txt`.
-- The gremlin spawner is undecided.
 - Webs: should other monsters get stuck in them instead of being blocked? (For now they're blocked.)
 - Other Gauntlet II extras (special potions, amulets, force fields, stun tiles, movable walls) are undecided.
 - The levels in `assets/levels/` are test layouts only; all real levels will be designed later.

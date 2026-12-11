@@ -591,7 +591,7 @@ webTest = function(g)
 		print "  web test: holding fire freed the hero after " + round(i / 60, 2) + " s (" + tries + " tries expected); web gone: " + (not lv.hasWeb(col, row)) + "; shots fired: " + (g.shots.len - shotsBefore)
 		if hero.stuck or lv.hasWeb(col, row) then fail 6470, "couldn't tear the web away"
 		if g.shots.len != shotsBefore then fail 6470, "a stuck hero fired real shots"
-		if abs(i / 60 - (tries - 1) * config.WEB_TEAR_DELAY) > 0.1 then fail 6470, "tearing the web took the wrong time"
+		if abs(i / 60 - (tries - 1) * config.WEB_TEAR_DELAY) > 0.05 + tries / 60 then fail 6470, "tearing the web took the wrong time"
 		// a bug can't walk into a web, but a spider can; a shot flies through
 		hero.releaseCells
 		hero.place (spot[0] + 0.5) * T, (row + 0.5) * T
@@ -644,6 +644,117 @@ webTest = function(g)
 	for q in g.players
 		if asideStates.hasIndex(q.heroIndex) then q.state = asideStates[q.heroIndex]
 	end for
+end function
+
+// Monster melee: the hero stands so their box pokes 10 px into the next
+// cell, and a nutcracker comes at them from beyond it.  The cell the hero's
+// box pokes into is closed to the monster, so the grid holds it ~22 px
+// from the hero's box; it must still attack (straight across, and
+// diagonally).
+meleeTest = function(g)
+	T = config.TILE
+	lv = g.level
+	hero = null
+	for p in g.players
+		if p.state == "alive" and hero == null then hero = p
+	end for
+	if hero == null then return
+	asideStates = {}
+	for q in g.players
+		if q != hero then
+			asideStates[q.heroIndex] = q.state
+			q.state = "exited"
+		end if
+	end for
+	saveE = g.enemies
+	for d in [[1, 0], [1, 1]]
+		// find a spot where the hero's cell and the monster's are both free
+		spot = null
+		for radius in range(0, 6)
+			for dr in range(-radius, radius)
+				for dc in range(-radius, radius)
+					if spot then break
+					c = floor(hero.x / T) + dc
+					r = floor(hero.y / T) + dr
+					hx = (c + 0.5) * T + d[0] * 10
+					hy = (r + 0.5) * T + d[1] * 10
+					mx = (c + 2 * d[0] + 0.5) * T
+					my = (r + 2 * d[1] + 0.5) * T
+					if lv.tile(c, r) != "." or lv.tile(c + d[0], r + d[1]) != "." or lv.tile(c + 2 * d[0], r + 2 * d[1]) != "." then continue
+					hero.releaseCells
+					if g.spotIsFree(hx, hy) and g.spotIsFree(mx, my) then spot = [hx, hy, mx, my]
+					hero.claimCells
+				end for
+			end for
+		end for
+		if spot == null then
+			print "  melee test: no room"
+			continue
+		end if
+		hero.releaseCells
+		hero.place spot[0], spot[1]
+		m = (new actors.Nutcracker).init(spot[2], spot[3]).setLevel(1)
+		m.claimCells
+		g.enemies = [m]
+		before = hero.health
+		x0 = m.x
+		y0 = m.y
+		for i in range(1, 120)
+			m.update 1/60
+		end for
+		gap = max(abs(m.x - hero.x), abs(m.y - hero.y)) - m.body - hero.body
+		print "  melee test: nutcracker coming from " + d.join(",") + " (box gap " + round(gap, 1) + " px), 2 s: " + hero.hero.name + " health " + round(before) + " -> " + round(hero.health)
+		if hero.health >= before - 1 then fail 6490, "a grid-adjacent monster didn't attack"
+		m.releaseCells
+	end for
+	g.enemies = saveE
+	for q in g.players
+		if asideStates.hasIndex(q.heroIndex) then q.state = asideStates[q.heroIndex]
+	end for
+end function
+
+// Tangled lights spawn gremlins in bursts of 2 or 3.
+burstTest = function(g)
+	T = config.TILE
+	lv = g.level
+	cam = [g.camX + config.WORLD_VIEW_W / 2, g.camY + config.WORLD_VIEW_H / 2]
+	// a free tile with room around it for a whole burst
+	roomy = function(x, y)
+		if not g.spotIsFree(x, y) then return false
+		n = 0
+		for d in actors.NEIGHBORS
+			nx = x + d[0] * T
+			ny = y + d[1] * T
+			if lv.tileAt(nx, ny) == "." and g.spotIsFree(nx, ny) then n += 1
+		end for
+		return n >= 3
+	end function
+	spot = lv.openSpotNear(cam[0], cam[1], @roomy)
+	col = floor(spot[0] / T)
+	row = floor(spot[1] / T)
+	gen = (new actors.TangledLights).init(spot[0], spot[1])
+	gen.col = col
+	gen.rowInMap = row
+	gen.setLevel 1
+	lv.setTile col, row, "G"
+	saveE = g.enemies
+	counts = []
+	for i in range(1, 6)
+		g.enemies = []
+		gen.timer = 0
+		gen.update 1/60
+		counts.push g.enemies.len
+		for e in g.enemies
+			e.releaseCells
+		end for
+	end for
+	g.enemies = saveE
+	gen.hit 999, null      // (clear it away again)
+	print "  burst test: tangled lights at " + col + "," + row + " spawned gremlins in bursts of " + counts.join(", ")
+	for n in counts
+		if n < 1 or n > 3 then fail 6480, "tangled lights spawned " + n + " at once"
+	end for
+	if counts.indexOf(2) == null and counts.indexOf(3) == null then fail 6480, "tangled lights never spawned a burst"
 end function
 
 // Teleporters (level 2): pad 3 has no link, so it sends you to the nearest
@@ -878,6 +989,8 @@ globals.testDriver = function(frame)
 	if frame == 6450 and g.state == "playing" then rangedTest g
 	if frame == 6460 and g.state == "playing" then goonTest g
 	if frame == 6470 and g.state == "playing" then webTest g
+	if frame == 6480 and g.state == "playing" then burstTest g
+	if frame == 6490 and g.state == "playing" then meleeTest g
 	if frame == 6500 and g.state == "playing" then stressTest g
 	if frame == 900 and g.players then
 		g.players[0].potions = 3

@@ -26,7 +26,13 @@ end function
 
 HERO_NAMES = ["warrior", "valkyrie", "wizard", "elf"]
 ENEMY_NAMES = ["bug", "gremlin", "gingerbread", "grinch", "nutcracker", "snowgoon", "toysoldier", "mutantgoon", "boomgoon", "spider"]
-GENERATOR_NAMES = ["trashPile", "gingerbreadHouse", "grinchCave", "toyChest", "snowPile", "toyFort", "mutantSnowPile", "hazardSnowPile", "spiderNest"]
+GENERATOR_NAMES = ["trashPile", "gingerbreadHouse", "grinchCave", "toyChest", "snowPile", "toyFort", "mutantSnowPile", "hazardSnowPile", "spiderNest", "tangledLights"]
+
+// Bulbs on the tangled-lights generator: [x, y] within its 32x32 cell, and
+// the color when lit.  The sheet shows them unlit; the game lights them.
+LIGHT_BULBS = [[7, 11, [255, 60, 60, 255]], [23, 8, [80, 220, 90, 255]],
+  [15, 5, [255, 210, 60, 255]], [26, 18, [80, 150, 255, 255]],
+  [11, 21, [255, 140, 40, 255]], [19, 15, [230, 90, 230, 255]]]
 ITEM_NAMES = ["food", "treasure", "key", "potion"]
 
 HERO_WALK_FRAMES = 3     // columns 0-2: walk cycle; column 3: attack pose

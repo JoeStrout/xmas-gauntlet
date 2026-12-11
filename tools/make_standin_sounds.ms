@@ -136,6 +136,7 @@ save "stuck", synth(0.3, function(t, u); return s14.sample(u) * (0.5 + 0.5 * sin
 save "webHit", synth(0.07, function(t, u); return noise * 0.5 + saw(t * 600) * 0.3; end function, 0.35)
 s15 = Sweep.make(1200, 300, @saw)
 save "webBreak", synth(0.3, function(t, u); return noise * (1 - u) * 0.6 + s15.sample(u) * 0.3; end function, 0.5)
+save "spark", synth(0.25, function(t, u); return noise * (0.5 + 0.5 * square(t * 55)) * (rnd < 0.6); end function, 0.5)
 save "exit", notes([[392, 0.08], [523, 0.08], [659, 0.08], [784, 0.08], [1047, 0.3]], @square)
 save "join", notes([[1568, 0.1], [1568, 0.1], [1568, 0.25]], @tri)
 save "continue", notes([[523, 0.1], [784, 0.2]], @square)
