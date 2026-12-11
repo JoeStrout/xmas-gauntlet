@@ -534,6 +534,23 @@ ring 16, 16, 13, [200, 220, 255, 255]
 ring 16, 16, 9, [150, 170, 220, 255]
 ring 16, 16, 5, [100, 120, 180, 255]
 
+// breakable wall: a cracked block of packed ice
+ice = [150, 200, 235, 255]
+setCell sprites.TILE_COLS.breakable, 0
+rect 0, 0, C, C, ice
+rect 0, 0, C, 2, shade(ice, 1.25)
+rect 0, 0, 2, C, shade(ice, 1.2)
+rect 0, C - 3, C, 3, shade(ice, 0.6)
+rect C - 2, 0, 2, C, shade(ice, 0.7)
+crack = shade(ice, 0.55)
+line 6, 4, 13, 13, 1, crack
+line 13, 13, 10, 22, 1, crack
+line 13, 13, 24, 17, 1, crack
+line 24, 17, 27, 27, 1, crack
+line 24, 17, 28, 8, 1, crack
+pixel 20, 6, shade(ice, 1.4)
+pixel 7, 25, shade(ice, 1.4)
+
 for mask in range(0, 15)
 	setCell mask, sprites.WALL_ROW
 	rect 0, 0, C, C, brick

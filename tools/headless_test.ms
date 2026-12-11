@@ -13,7 +13,7 @@ FRAMES = 8000
 SEED = 1
 VISUAL = false
 SHOT_DIR = "."
-SHOT_FRAMES = [5, 60, 250, 450, 950, 1250, 1510, 1525, 1560, 1700]
+SHOT_FRAMES = [5, 60, 250, 450, 950, 1250, 1510, 1525, 1560, 1700, 2176, 2186, 2199, 2205, 2230]
 positional = []
 args = shellArgs[1:]
 i = 0
@@ -184,6 +184,153 @@ end function
 // Check the occupancy grid's promises: no two collision boxes overlap,
 // no box overlaps a wall, and every claim in the grid belongs to its holder.
 violations = 0
+// Put a hero just west of a generator, and push east into it: hand-to-hand
+// combat should damage generators as well as monsters.
+meleeGen = null
+meleeHero = null
+meleeGenHp = 0
+meleeGeneratorTest = function(frame, g)
+	if g.state != "playing" or not g.players then return
+	T = config.TILE
+	if frame == 2100 then
+		globals.keysDown = {}    // let go of whatever random input was holding
+		globals.meleeGen = null
+		for gen in g.generators
+			x = (gen.col - 0.5) * T
+			y = (gen.rowInMap + 0.5) * T
+			if gen.dead or g.level.tile(gen.col - 1, gen.rowInMap) != "." then continue
+			p = g.players[0]
+			p.releaseCells
+			if not g.spotIsFree(x, y) then
+				p.claimCells
+				continue
+			end if
+			p.place x, y
+			for q in g.players     // gather the team so the camera keeps us in view
+				if q != p and q.state == "alive" then
+					spot = g.level.openSpotNear(x - T, y, @g.spotIsFree)
+					q.releaseCells
+					q.place spot[0], spot[1]
+				end if
+			end for
+			globals.meleeGen = gen
+			globals.meleeHero = p
+			globals.meleeGenHp = gen.hp
+			break
+		end for
+		if meleeGen == null then print "  melee test: no suitable generator"
+	end if
+	if meleeGen == null then return
+	key = heroKeys[meleeHero.heroIndex].right
+	if frame > 2100 and frame < 2160 then keysDown[key] = 1
+	if frame == 2160 then
+		keysDown.remove key
+		print "  melee test: " + meleeHero.hero.name + " pushed into a generator: hp " + meleeGenHp + " -> " + meleeGen.hp
+		if meleeGen.hp >= meleeGenHp then fail frame, "melee did not damage generator"
+	end if
+end function
+
+// Breakable walls: a hero stands below one and shoots it down; then knock
+// down a wall with a hidden treasure in it, and check the treasure appears.
+wallCell = null
+wallTest = function(frame, g)
+	if g.state != "playing" or not g.players then return
+	T = config.TILE
+	lv = g.level
+	p = g.players[0]
+	ks = heroKeys[p.heroIndex]
+	if frame == 2172 then
+		globals.keysDown = {}
+		globals.wallCell = null
+		for row in range(1, lv.rows - 2)
+			for col in range(1, lv.cols - 2)
+				if wallCell == null and lv.tile(col, row) == "%" and lv.tile(col, row + 1) == "." and not lv.hidden.hasIndex(col + "," + row) then
+					globals.wallCell = [col, row]
+				end if
+			end for
+		end for
+		if wallCell == null then
+			print "  wall test: no breakable wall on level " + g.levelNum
+			return
+		end if
+		x = (wallCell[0] + 0.5) * T
+		y = (wallCell[1] + 1.5) * T
+		for q in g.players
+			q.releaseCells
+		end for
+		p.place x, y
+		for q in g.players
+			if q != p and q.state == "alive" then
+				spot = lv.openSpotNear(x, y + T, @g.spotIsFree)
+				q.place spot[0], spot[1]
+			end if
+		end for
+		g.updateCamera true
+		keysDown[ks.up] = 1        // face the wall...
+	end if
+	if wallCell == null then return
+	if frame == 2174 then
+		keysDown.remove ks.up
+		keysDown[ks.fire] = 1      // ...and hold fire
+	end if
+	if frame == 2199 then
+		keysDown.remove ks.fire
+		t = lv.tile(wallCell[0], wallCell[1])
+		print "  wall test: " + p.hero.name + " shot the wall at " + wallCell[0] + "," + wallCell[1] + "; it is now '" + t + "'"
+		if t != "." then fail frame, "breakable wall not destroyed by shots"
+		// hidden treasure
+		for k in lv.hidden.indexes
+			parts = k.split(",")
+			col = parts[0].val
+			row = parts[1].val
+			kind = lv.hidden[k].kind
+			before = g.items.len
+			for i in range(1, config.WALL_HITS)
+				actors.breakWall col, row
+			end for
+			found = false
+			for item in g.items
+				if floor(item.x / T) == col and floor(item.y / T) == row then found = true
+			end for
+			print "  hidden " + kind + " at " + k + ": tile now '" + lv.tile(col, row) + "', revealed: " + found
+			if not found then fail frame, "hidden item not revealed"
+			break
+		end for
+	end if
+end function
+
+// Fast-forward the level clock to check the doors-open and walls-become-exits
+// safety valve.
+countTiles = function(g, t)
+	n = 0
+	for rowTiles in g.level.tiles
+		for c in rowTiles
+			if c == t then n += 1
+		end for
+	end for
+	return n
+end function
+
+timeoutTest = function(frame, g)
+	if g.state != "playing" then return
+	if frame == 2200 then
+		print "  timeout test: level " + g.levelNum + " has " + countTiles(g, "D") + " door tiles, " + countTiles(g, "#") + " walls"
+		g.levelTime = config.DOORS_OPEN_TIME - 0.05
+	end if
+	if frame == 2210 then
+		print "  after " + config.DOORS_OPEN_TIME + " s: " + countTiles(g, "D") + " door tiles, " + countTiles(g, "#") + " walls; caption: " + audio.caption
+		if countTiles(g, "D") then fail frame, "doors still closed after DOORS_OPEN_TIME"
+		g.levelTime = config.WALLS_EXIT_TIME - 0.05
+	end if
+	if frame == 2220 then
+		print "  after " + config.WALLS_EXIT_TIME + " s: " + countTiles(g, "#") + " walls, " + countTiles(g, "X") + " exits"
+		if countTiles(g, "#") then fail frame, "walls remain after WALLS_EXIT_TIME"
+	end if
+	if frame == 2320 then
+		print "  100 frames later: level " + g.levelNum + ", players " + g.players.len
+	end if
+end function
+
 checkGrid = function(g, frame)
 	movers = []
 	for p in g.players
@@ -263,7 +410,7 @@ globals.testDriver = function(frame)
 		press heroKeys[2].fire    // Wizard and Elf join
 		press heroKeys[3].fire
 	end if
-	quiet = (frame >= 5000 and frame < 5800) or (frame >= 1480 and frame <= 1700)
+	quiet = (frame >= 5000 and frame < 5800) or (frame >= 1480 and frame <= 1700) or (frame >= 2100 and frame <= 2199)
 	if frame > 400 and not quiet then randomInput frame
 	if frame == 5000 then
 		keysDown = {}
@@ -280,6 +427,9 @@ globals.testDriver = function(frame)
 	if frame == 1300 and g.players then press heroKeys[g.players[0].heroIndex].fire  // ...and continue
 	if frame >= 1490 and frame <= 1700 then exitTest frame, g
 	if frame == 2000 and g.players then g.players[-1].health = 1 // a death with no continue
+	if frame >= 2100 and frame <= 2170 then meleeGeneratorTest frame, g
+	if frame >= 2172 and frame <= 2199 then wallTest frame, g
+	if frame >= 2200 and frame <= 2320 then timeoutTest frame, g
 	if frame == 3000 or frame == 4000 then sendToExit g, false   // (4000 wraps back to level 1)
 	if frame % 500 == 0 then report frame
 	if frame % 50 == 25 and g.state == "playing" and g.level then checkGrid g, frame
@@ -291,7 +441,7 @@ globals.testDriver = function(frame)
 	if frame >= FRAMES then
 		report frame
 		elapsed = time - startTime
-		print "Grid violations: " + violations
+		print "Failed checks (grid and scripted): " + violations
 		print "Ran " + frame + " frames in " + round(elapsed, 2) + " s: " +
 		  round(elapsed / frame * 1000, 2) + " ms/frame (logic only, drawing stubbed)"
 		return true

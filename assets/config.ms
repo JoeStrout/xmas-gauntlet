@@ -35,3 +35,8 @@ MAX_ENEMIES = 200       // generators stop spawning at this many enemies
 ACTIVE_MARGIN = 64      // things this far (world units) outside the view still act
 
 FIRST_LEVEL = 1
+WALL_HITS = 3           // shots it takes to knock down a breakable wall
+
+// Gauntlet's safety valve, so a team that wasted its keys can't get stuck:
+DOORS_OPEN_TIME = 240   // seconds on a level before every door opens
+WALLS_EXIT_TIME = 480   // seconds on a level before every wall becomes an exit

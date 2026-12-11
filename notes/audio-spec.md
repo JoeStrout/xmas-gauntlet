@@ -15,6 +15,8 @@ them with a real sound of the same name.
 | enemyDie | a monster is killed |
 | hitGenerator | a generator is damaged |
 | generatorDie | a generator is destroyed |
+| hitWall | a shot hits a breakable wall |
+| wallBreak | a breakable wall falls |
 | playerHurt | a player takes damage |
 | playerDie | a player's health runs out |
 | food | cookies & milk picked up |
@@ -49,6 +51,8 @@ For each line, the game first looks for a hero-specific file,
 | shotPotion | {hero} shot a potion! | a player shoots a potion |
 | continue | {hero}, will you continue? | a player dies with lives left |
 | levelStart | Let's see you get out of this one! | each level after the first |
+| doorsOpen | All doors are now open! | 4 minutes into a level, every door opens |
+| wallsToExits | All walls are now exits! | 8 minutes into a level |
 | gameOver | Game over. Merry Christmas! | everyone is out |
 
 Hero names for file names: `warrior`, `valkyrie`, `wizard`, `elf`.

@@ -34,6 +34,15 @@ This is a Christmas-themed Gauntlet clone, to be played by the family on Christm
 | Exploding Snow Goon | snow pile | explodes when close to the player; AoE damage |
 | Christmas Spider | spider nest | occasionally drops sticky web which immobilizes player for a while |
 
+## Planned features (definitely in)
+
+Not implemented yet. Each one needs a map character, a stand-in sprite, and a sound.
+
+- **Destructible walls:** *(implemented)* `%` in a map is a breakable wall, shown as a cracked ice block. Only players' shots damage it: not melee, and not magic. It flashes when hit and falls after `WALL_HITS` shots (3), one block at a time, leaving floor. Monsters can't pass it until then. A wall can hide something, revealed when it falls: a `;define` line such as `;define & = Treasure 1 hidden` makes `&` (or any character you choose) a breakable wall with a treasure inside. This works for any kind, including monsters and generators. We couldn't confirm the arcade's exact hit count, so it's a tunable guess.
+- **Teleport pads:** stepping on one sends you to the nearest other pad on the level, as in Gauntlet. Players can use them to escape or take shortcuts. Open question: should monsters use them too?
+- **Traps:** floor squares that open a door when a player steps on one, for surprise rooms full of monsters, or shortcuts. (In Gauntlet, traps made sections of wall vanish; we may want that variant too.) The level file needs a way to say which door each trap opens, such as a `;trap` line pairing a trap with a door.
+- **"It"** (from Gauntlet II): a creature or object that tags the player who touches it. While a player is "It", every monster ignores the other players and goes after them. A player passes It on by touching another player. It also ends when the level ends. Open question: a Christmas theme, such as a "Naughty List" tag or mistletoe.
+
 ## Decisions (2026-12-11)
 
 - **Art:** sprite sheets. Stand-in sheets are drawn from simple shapes by `tools/make_standin_art.ms`; the game code assumes sheets only. Layout: `notes/art-spec.md`.
@@ -61,6 +70,10 @@ Movement and collision follow Gauntlet's grid algorithm (Ed Logg, GDC 2012 postm
 - Players who are nearly lined up with an opening get nudged into it, so they don't snag on corners.
 - Monsters walk straight toward the nearest player in 8 directions, with no pathfinding. If that direction is blocked, they try the two neighboring compass directions, the one closer to the true angle first, so crowds spread around obstacles instead of queuing in lines. Getting stuck behind walls is part of the game. Monsters attack when they're adjacent to a player.
 
+Keys and doors work as in Gauntlet: a key opens a whole connected door and is used up. Level design rule: whatever doors the team spends its keys on, some exit must stay reachable (`tools/check_levels.ms` checks this). Extra doors are fine when they guard optional rooms. As a safety valve, every door opens after 4 minutes on a level, and every wall becomes an exit after 8 (`DOORS_OPEN_TIME`, `WALLS_EXIT_TIME` in config.ms).
+
+Players damage generators hand-to-hand by pushing against them, as well as by shooting them.
+
 Monsters and generators have levels 1–3. Hit points = level × hpPerLevel, and wounding something lowers its level. Generators spawn monsters of their current level, but only while on screen.
 
 
@@ -70,6 +83,7 @@ Health starts at 700 and drains 1 per second. Cookies & milk give +100, and pres
 
 - High-score entry (initials). For now, scores are saved under the hero's name in `assets/highscores.txt`.
 - Christmas Spiders (webs) and Snow goons are not implemented yet; the gremlin spawner is undecided.
-- Gauntlet II extras (special potions, amulets, force fields, stun tiles, traps, movable or destructible walls) are not included.
+- Other Gauntlet II extras (special potions, amulets, force fields, stun tiles, movable walls) are undecided.
+- The levels in `assets/levels/` are test layouts only; all real levels will be designed later.
 - Map gamepads to heroes by controller name instead of plug-in order, once the colored gamepads arrive.
 - Real art, sounds, voice clips and music.

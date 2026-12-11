@@ -35,6 +35,7 @@ game.camX = 0
 game.camY = 0
 game.flash = 0
 game.bannerTime = 0
+game.levelTime = 0     // seconds spent on the current level
 game.highScores = []
 game.occ = []        // occupancy grid: who holds each map cell (or null)
 
@@ -226,6 +227,7 @@ game.loadLevel = function(num)
 	self.effects = []
 	self.flash = 0
 	self.bannerTime = 3
+	self.levelTime = 0
 	self.clearOccupancy
 	for sp in lv.spawns
 		actors.spawnFor sp
@@ -273,6 +275,28 @@ game.updateCamera = function(snap=false)
 	self.camY = round(cy * config.ZOOM) / config.ZOOM
 end function
 
+// Gauntlet's safety valve: after a while on one level all the doors open,
+// and after a while longer all the walls become exits, so nobody can get
+// stuck for good (say, after spending the keys on the wrong doors).
+game.updateLevelTimer = function(dt)
+	before = self.levelTime
+	self.levelTime += dt
+	if before < config.DOORS_OPEN_TIME and self.levelTime >= config.DOORS_OPEN_TIME then
+		if self.level.replaceAll("D", ".") then
+			audio.play "door"
+			audio.say "doorsOpen"
+		end if
+	end if
+	if before < config.WALLS_EXIT_TIME and self.levelTime >= config.WALLS_EXIT_TIME then
+		self.level.replaceAll "D", "."
+		self.level.replaceAll "#", "X"
+		self.level.replaceAll "%", "X"
+		audio.play "exit"
+		audio.say "wallsToExits"
+		self.flash = 0.6
+	end if
+end function
+
 removeDead = function(list)
 	result = []
 	for a in list
@@ -283,6 +307,7 @@ end function
 
 game.updatePlaying = function(dt)
 	self.checkJoins
+	self.updateLevelTimer dt
 	for p in self.players
 		p.update dt
 	end for

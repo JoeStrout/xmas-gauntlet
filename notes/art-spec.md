@@ -32,7 +32,7 @@ same thing for artists. If the two disagree, `sprites.ms` wins.
 | `generators.png` | 96 × 128 | one row per generator: trash pile, gingerbread house, Grinch cave, toy chest; columns are levels 1, 2, 3 |
 | `items.png` | 128 × 32 | food (cookies & milk), treasure (present), key (candy cane), potion |
 | `shots.png` | 128 × 128 | one row per hero (Warrior, Valkyrie, Wizard, Elf); 4 frames of spin animation |
-| `tiles.png` | 512 × 64 | row 0: floor variants 0–3, door, exit; row 1: 16 wall pieces (see below) |
+| `tiles.png` | 512 × 64 | row 0: floor variants 0–3, door, exit, breakable wall (shown as a cracked ice block); row 1: 16 wall pieces (see below) |
 | `effects.png` | 128 × 64 | row 0: "poof" (hit/death), 4 frames; row 1: magic sparkle, 4 frames |
 
 ### Monster levels

@@ -3,6 +3,7 @@
 // Level files are plain text, one character per tile.  Fixed characters:
 //   #  wall              .  floor (a space is floor too)
 //   D  door (a key opens the whole connected door)
+//   %  breakable wall: players can shoot it down (config.WALL_HITS shots)
 //   X  exit to the next level
 //   1-4  player start positions
 // Every other character is looked up in the legend (defaultLegend below,
@@ -11,10 +12,12 @@
 // Lines starting with ";" are metadata:
 //   ;name: Santa's Workshop
 //   ;define t = TrashPile 3      (char = kind level)
+//   ;define & = Treasure 1 hidden   (a breakable wall with this hidden inside;
+//                                   revealed when the wall is shot down)
 
 T = config.TILE
 
-SOLID = {"#":1, "D":1, "G":1}   // G marks a tile occupied by a generator
+SOLID = {"#":1, "%":1, "D":1, "G":1}   // G marks a tile occupied by a generator
 
 defaultLegend = {}
 defaultLegend.b = ["Bug", 1]
@@ -40,6 +43,9 @@ Level.rows = 0
 Level.tiles = null    // list of rows; each row is a list of 1-character strings
 Level.starts = null   // list of [x, y] world positions, in player-number order
 Level.spawns = null   // list of maps: {kind, level, x, y, col, row}
+Level.hidden = null   // "col,row" -> spawn map, for things inside breakable walls
+Level.wallHits = null // "col,row" -> shots a breakable wall has taken
+Level.wallFlash = null // "col,row" -> time (GetTime) until which it flashes
 
 strip = function(s)
 	while s and (s[0] == " " or s[0] == char(9))
@@ -60,9 +66,11 @@ parseDefine = function(line, legend)
 	end if
 	ch = strip(parts[0])
 	words = strip(parts[1]).split(" ")
+	hidden = words.len > 1 and words[-1] == "hidden"
+	if hidden then words.pop
 	lvl = 1
 	if words.len > 1 then lvl = words[-1].val
-	legend[ch] = [words[0], lvl]
+	legend[ch] = [words[0], lvl, hidden]
 end function
 
 load = function(path)
@@ -71,6 +79,9 @@ load = function(path)
 	lv = new Level
 	lv.tiles = []
 	lv.spawns = []
+	lv.hidden = {}
+	lv.wallHits = {}
+	lv.wallFlash = {}
 	starts = {}
 	legend = defaultLegend + {}
 	mapLines = []
@@ -103,15 +114,21 @@ load = function(path)
 				c = "."
 			else if c == " " then
 				c = "."
-			else if "#.DX".indexOf(c) == null then
+			else if "#.DX%".indexOf(c) == null then
 				def = mapGet(legend, c)
 				if def == null then
-					print "Unknown map character '" + c + "' at " + col + "," + row
+					print "Unknown map character '" + c + "' at " + col + "," + row + " in " + path + " (built in: # wall, % breakable wall, D door, X exit, 1-4 starts; anything else needs a ;define line)"
+					c = "."
 				else
-					lv.spawns.push {"kind":def[0], "level":def[1], "x":x, "y":y, "col":col, "row":row}
-					if GENERATOR_KINDS.hasIndex(def[0]) then c = "G"
+					sp = {"kind":def[0], "level":def[1], "x":x, "y":y, "col":col, "row":row}
+					if def.len > 2 and def[2] then
+						lv.hidden[col + "," + row] = sp
+						c = "%"
+					else
+						lv.spawns.push sp
+						if GENERATOR_KINDS.hasIndex(def[0]) then c = "G" else c = "."
+					end if
 				end if
-				if c != "G" then c = "."
 			end if
 			rowTiles.push c
 		end for
@@ -174,6 +191,39 @@ Level.openDoor = function(col, row)
 	end while
 end function
 
+// Change every tile of one kind into another (e.g. all doors to floor).
+// Returns how many tiles changed.
+Level.replaceAll = function(fromTile, toTile)
+	count = 0
+	for rowTiles in self.tiles
+		for col in rowTiles.indexes
+			if rowTiles[col] == fromTile then
+				rowTiles[col] = toTile
+				count += 1
+			end if
+		end for
+	end for
+	return count
+end function
+
+// A shot hit the breakable wall at (col, row).  Returns true if that
+// knocked it down (it's then floor, or a generator tile if one was hidden
+// inside; the caller should spawn anything in self.hidden there).
+Level.hitWall = function(col, row)
+	k = col + "," + row
+	self.wallHits[k] = mapGet(self.wallHits, k, 0) + 1
+	self.wallFlash[k] = raylib.GetTime + 0.12
+	if self.wallHits[k] < config.WALL_HITS then return false
+	self.wallHits.remove k
+	sp = mapGet(self.hidden, k)
+	if sp and GENERATOR_KINDS.hasIndex(sp.kind) then
+		self.setTile col, row, "G"
+	else
+		self.setTile col, row, "."
+	end if
+	return true
+end function
+
 // Find the center of an open floor tile near (x, y), spiraling outward;
 // `isFree` is an optional function(x, y) for extra checks (e.g. actors).
 Level.openSpotNear = function(x, y, isFree=null)
@@ -198,12 +248,14 @@ end function
 //----------------------------------------------------------------------
 // Drawing (called inside BeginMode2D, so coordinates are world units)
 
+WALLISH = {"#":1, "%":1}   // tiles that join up with walls visually
+
 Level.wallMask = function(col, row)
 	m = 0
-	if self.tile(col, row - 1) == "#" then m += 1
-	if self.tile(col + 1, row) == "#" then m += 2
-	if self.tile(col, row + 1) == "#" then m += 4
-	if self.tile(col - 1, row) == "#" then m += 8
+	if WALLISH.hasIndex(self.tile(col, row - 1)) then m += 1
+	if WALLISH.hasIndex(self.tile(col + 1, row)) then m += 2
+	if WALLISH.hasIndex(self.tile(col, row + 1)) then m += 4
+	if WALLISH.hasIndex(self.tile(col - 1, row)) then m += 8
 	return m
 end function
 
@@ -220,6 +272,11 @@ Level.draw = function(camX, camY, viewW, viewH)
 			x = col * T
 			if t == "#" then
 				sprites.drawAt "tiles", self.wallMask(col, row), sprites.WALL_ROW, x, y
+			else if t == "%" then
+				tint = null
+				if mapGet(self.wallFlash, col + "," + row, 0) > raylib.GetTime then tint = [255, 255, 160, 255]
+				sprites.drawAt "tiles", tc.breakable, 0, x, y, tint
+				if tint then raylib.DrawRectangle x, y, T, T, [255, 255, 255, 140]
 			else if t == "D" then
 				sprites.drawAt "tiles", tc.door, 0, x, y
 			else if t == "X" then

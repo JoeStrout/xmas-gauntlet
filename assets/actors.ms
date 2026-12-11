@@ -232,7 +232,14 @@ Player.update = function(dt)
 		if dy > 0 and self.y + dy > game.camY + config.WORLD_VIEW_H - r then dy = 0
 		bumped = self.tryMove(dx, dy)
 		if bumped isa Enemy then self.melee bumped
-		if bumped == "wall" and (dx == 0 or dy == 0) then self.cornerAssist dx, dy
+		if bumped == "wall" then
+			gen = self.generatorInWay(dx, dy)
+			if gen then
+				self.melee gen     // bash generators hand-to-hand, too
+			else if dx == 0 or dy == 0 then
+				self.cornerAssist dx, dy
+			end if
+		end if
 		self.walkPhase += dt * self.hero.speed / 12
 	end if
 
@@ -313,6 +320,21 @@ Player.shoot = function
 	audio.playAt "shoot", self.x, 0.5
 end function
 
+// Find a generator whose tile we'd run into by moving (dx, dy), or null.
+Player.generatorInWay = function(dx, dy)
+	T = config.TILE
+	h = self.body
+	x = self.x + dx
+	y = self.y + dy
+	for row in range(floor((y - h) / T), floor((y + h - 0.001) / T))
+		for col in range(floor((x - h) / T), floor((x + h - 0.001) / T))
+			if game.level.tile(col, row) == "G" then return game.generatorAt(col, row)
+		end for
+	end for
+	return null
+end function
+
+// Hand-to-hand attack on an enemy or a generator.
 Player.melee = function(enemy)
 	if self.meleeCooldown > 0 then return
 	self.meleeCooldown = MELEE_DELAY
@@ -686,6 +708,10 @@ Shot.update = function(dt)
 		if gen then gen.hit self.damage, self.owner
 		self.finish
 		return
+	else if t == "%" then
+		breakWall col, row
+		self.finish
+		return
 	else if dungeon.SOLID.hasIndex(t) then
 		self.finish
 		return
@@ -880,6 +906,26 @@ kinds = {"Bug":Bug, "Gremlin":Gremlin, "Gingerbread":Gingerbread, "Grinch":Grinc
   "Key":Key, "Potion":Potion}
 
 // Make the object for a level spawn point, and add it to the right list.
+// A shot hit a breakable wall: crack it, and if it falls, release
+// whatever was hidden inside.
+breakWall = function(col, row)
+	lv = game.level
+	x = (col + 0.5) * T
+	y = (row + 0.5) * T
+	if not lv.hitWall(col, row) then
+		audio.playAt "hitWall", x, 0.6
+		return
+	end if
+	audio.playAt "wallBreak", x
+	addPoof x, y
+	k = col + "," + row
+	sp = mapGet(lv.hidden, k)
+	if sp then
+		lv.hidden.remove k
+		spawnFor sp
+	end if
+end function
+
 spawnFor = function(sp)
 	kind = mapGet(kinds, sp.kind)
 	if kind == null then

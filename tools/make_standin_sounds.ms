@@ -106,6 +106,11 @@ save "potion", synth(0.35, function(t, u); return s5.sample(u) * (0.6 + 0.4 * sq
 
 save "door", synth(0.45, function(t, u); return saw(t * (70 + 25 * sin(t * 30))); end function, 0.45)
 
+save "hitWall", synth(0.06, function(t, u); return noise * 0.6 + square(t * 80) * 0.4; end function, 0.45)
+
+s7 = Sweep.make(180, 50, @square)
+save "wallBreak", synth(0.45, function(t, u); return s7.sample(u) * 0.3 + noise * 0.7 * (1 - u); end function, 0.6)
+
 s6 = Sweep.make(200, 2000, @tri)
 save "magic", synth(0.8, function(t, u); return s6.sample(u) * 0.6 + noise * 0.4 * u; end function, 0.6)
 

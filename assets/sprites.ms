@@ -38,7 +38,7 @@ EFFECT_FRAMES = 4
 // Tiles sheet: row 0 holds single tiles (TILE_COLS); row 1 holds 16 wall
 // pieces, indexed by which neighbors are also walls:
 // 1 = wall to the north, 2 = east, 4 = south, 8 = west.
-TILE_COLS = {"floor0":0, "floor1":1, "floor2":2, "floor3":3, "door":4, "exit":5}
+TILE_COLS = {"floor0":0, "floor1":1, "floor2":2, "floor3":3, "door":4, "exit":5, "breakable":6}
 WALL_ROW = 1
 
 EFFECT_ROWS = {"poof":0, "magic":1}

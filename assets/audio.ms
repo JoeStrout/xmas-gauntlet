@@ -10,7 +10,7 @@
 
 SFX_NAMES = ["shoot", "hitEnemy", "enemyDie", "hitGenerator", "generatorDie",
   "playerHurt", "playerDie", "food", "treasure", "key", "potion", "door",
-  "magic", "exit", "join", "continue"]
+  "magic", "exit", "join", "continue", "hitWall", "wallBreak"]
 
 // Voice lines: id -> caption.  "{hero}" is replaced by the hero's name.
 VOICE_LINES = {}
@@ -21,6 +21,8 @@ VOICE_LINES.shotFood = "{hero} shot the cookies!"
 VOICE_LINES.shotPotion = "{hero} shot a potion!"
 VOICE_LINES["continue"] = "{hero}, will you continue?"
 VOICE_LINES.levelStart = "Let's see you get out of this one!"
+VOICE_LINES.doorsOpen = "All doors are now open!"
+VOICE_LINES.wallsToExits = "All walls are now exits!"
 VOICE_LINES.gameOver = "Game over. Merry Christmas!"
 
 ALIASES_PER_SOUND = 4   // how many copies of one sound may overlap
