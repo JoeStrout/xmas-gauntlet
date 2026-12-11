@@ -46,6 +46,7 @@ Actor.draw = function; end function
 
 Actor.body = config.BODY_HALF
 Actor.claims = null    // list of [col, row] cells held, or null if none
+Actor.webBlocks = false   // do spiderwebs stop us, like walls?  (most monsters: yes)
 
 // What would stop us from standing at (x, y)?  Returns null if nothing,
 // "wall" for a wall (or door, or generator), or the actor holding a cell.
@@ -59,6 +60,7 @@ Actor.blockerAt = function(x, y)
 	for row in range(r0, r1)
 		for col in range(c0, c1)
 			if lv.isSolid(col, row) then return "wall"
+			if self.webBlocks and lv.webs.hasIndex(row * 10000 + col) then return "wall"   // (dungeon.webKey)
 			who = game.occupant(col, row)
 			if who != null and who.id != self.id then return who
 		end for
@@ -177,6 +179,7 @@ Player.onPad = false      // standing on the teleporter pad we arrived at (or on
 Player.teleTime = 0
 Player.teleArrived = false
 Player.teleDest = null
+Player.stuck = false      // caught in a spiderweb?
 
 makePlayer = function(heroIndex, x, y)
 	p = (new Player).init(x, y)
@@ -225,8 +228,11 @@ Player.update = function(dt)
 
 	if ctl.magicPressed then self.useMagic
 
+	// Caught in a spiderweb: can't move, and "shooting" tears at the web.
+	if self.checkWeb then
+		if ctl.fireDown and self.fireCooldown <= 0 then self.tearWeb
 	// Holding fire: stand still and shoot (the stick only aims).
-	if ctl.fireDown then
+	else if ctl.fireDown then
 		if self.fireCooldown <= 0 and self.shotsOut < MAX_SHOTS then self.shoot
 	else if sx or sy then
 		dist = self.hero.speed * dt
@@ -348,6 +354,35 @@ Player.cornerAssist = function(dx, dy)
 				return
 			end if
 		end for
+	end if
+end function
+
+// Is there a spiderweb in the cell we're standing in (by our center)?
+// Notices when we've just been caught.  Returns true if we're stuck.
+Player.checkWeb = function
+	col = floor(self.x / T)
+	row = floor(self.y / T)
+	caught = game.level.hasWeb(col, row)
+	if caught and not self.stuck then
+		addFloatText self.x, self.y - 24, "STUCK!", [230, 230, 255, 255]
+		audio.playAt "stuck", self.x
+	end if
+	self.stuck = caught
+	return caught
+end function
+
+// A stuck player's shot: instead of firing, do the shot's damage to the web.
+Player.tearWeb = function
+	self.fireCooldown = config.WEB_TEAR_DELAY
+	self.attackPose = 0.15
+	col = floor(self.x / T)
+	row = floor(self.y / T)
+	if game.level.hitWeb(col, row, self.hero.shotDamage) then
+		self.stuck = false
+		addPoof (col + 0.5) * T, (row + 0.5) * T
+		audio.playAt "webBreak", self.x
+	else
+		audio.playAt "webHit", self.x, 0.6
 	end if
 end function
 
@@ -506,6 +541,7 @@ Enemy.phase = 0
 Enemy.dir = 4             // direction the sprite faces
 Enemy.turnTimer = 0
 Enemy.TURN_DELAY = 0.15   // a new facing must hold this long before we turn
+Enemy.webBlocks = true
 
 // Turn to face direction `d`, but only once it has been the desired facing
 // for TURN_DELAY seconds, so a monster that's stuck (alternating between
@@ -798,6 +834,157 @@ SnowGoon.throwAt = function(target)
 	audio.playAt "throw", self.x, 0.5
 end function
 
+// Christmas Spider: a quick swarmer that, every few seconds, spins a web on
+// the tile it's standing on (if that's bare floor with no web yet).  Spiders
+// walk through webs; other monsters can't get past them; a player who steps
+// into one is stuck until they tear it apart (see Player.tearWeb).
+Spider = new Enemy
+Spider.sprite = "spider"
+Spider.speed = 85
+Spider.damage = 4
+Spider.points = 20
+Spider.animRate = 14
+Spider.webBlocks = false
+Spider.webTime = 6       // seconds between webs (randomized a bit)
+Spider.webTimer = 3
+
+Spider.update = function(dt)
+	self.webTimer -= dt
+	if self.webTimer <= 0 then
+		self.webTimer = self.webTime * (0.6 + rnd * 0.8)
+		self.spinWeb
+	end if
+	super.update dt
+end function
+
+Spider.spinWeb = function
+	lv = game.level
+	if lv.webs.len >= config.MAX_WEBS then return
+	col = floor(self.x / T)
+	row = floor(self.y / T)
+	if lv.tile(col, row) != "." or lv.hasWeb(col, row) then return
+	// (the cell is ours: nobody else can be standing in it)
+	who = game.occupant(col, row)
+	if who != null and who.id != self.id then return
+	lv.addWeb col, row
+end function
+
+// Mutant Snow Goon: a tough, fast swarmer (two heads, three arms).  Now and
+// then (config.MUTANT_PILE_CHANCE), one that dies leaves a new mutant snow
+// pile behind on the spot, so a horde left to fester keeps growing.
+MutantSnowGoon = new Enemy
+MutantSnowGoon.sprite = "mutantgoon"
+MutantSnowGoon.hpPerLevel = 2
+MutantSnowGoon.speed = 100
+MutantSnowGoon.damage = 5
+MutantSnowGoon.points = 30
+MutantSnowGoon.animRate = 10
+
+MutantSnowGoon.hit = function(damage, attacker)
+	super.hit damage, attacker
+	if self.dead and rnd < config.MUTANT_PILE_CHANCE then sproutPile self.x, self.y
+end function
+
+// Make a new mutant snow pile (level 1) on the tile at (x, y), if it's bare
+// floor that nobody is standing on.  Returns the new generator, or null.
+sproutPile = function(x, y)
+	col = floor(x / T)
+	row = floor(y / T)
+	lv = game.level
+	if lv.tile(col, row) != "." or game.occupant(col, row) != null then return null
+	g = (new MutantSnowPile).init((col + 0.5) * T, (row + 0.5) * T)
+	g.setLevel 1
+	g.col = col
+	g.rowInMap = row
+	g.timer = g.interval
+	lv.setTile col, row, "G"
+	game.generators.push g
+	addSnowPuff g.x, g.y, true
+	audio.playAt "mutate", g.x
+	return g
+end function
+
+// Exploding Snow Goon: very fat, in an orange safety vest.  It waddles
+// toward the nearest player, and once it's close it lights its fuse, swells
+// up, and explodes, hurting every player and monster nearby.  It explodes
+// when killed, too, so shoot it from a distance (a blast can take out the
+// monsters around it, and set off other exploding goons).
+ExplodingSnowGoon = new Enemy
+ExplodingSnowGoon.sprite = "boomgoon"
+ExplodingSnowGoon.speed = 65
+ExplodingSnowGoon.damage = 0
+ExplodingSnowGoon.points = 20
+ExplodingSnowGoon.animRate = 6
+ExplodingSnowGoon.triggerGap = 16      // lights its fuse when its box is this close to a player's
+ExplodingSnowGoon.fuseTime = 0.6       // seconds from lighting the fuse to the bang
+ExplodingSnowGoon.blastRadius = 56     // hurts things whose center is within this of its center
+ExplodingSnowGoon.blastDamage = 50     // to players, at level 1 (more at higher levels)
+ExplodingSnowGoon.monsterDamage = 3    // to monsters, per level of the exploding goon
+ExplodingSnowGoon.fuse = 0
+ExplodingSnowGoon.exploded = false
+
+ExplodingSnowGoon.update = function(dt)
+	if self.fuse > 0 then
+		self.phase += dt
+		self.fuse -= dt
+		if self.fuse <= 0 then self.explode self.level, null
+		return
+	end if
+	target = game.nearestPlayer(self.x, self.y)
+	if target then
+		reach = self.body + target.body + self.triggerGap
+		if abs(target.x - self.x) < reach and abs(target.y - self.y) < reach then
+			self.fuse = self.fuseTime
+			self.dir = sprites.dirIndex(target.x - self.x, target.y - self.y)
+			audio.playAt "fuse", self.x, 0.7
+			return
+		end if
+	end if
+	super.update dt
+end function
+
+ExplodingSnowGoon.hit = function(damage, attacker)
+	level = self.level
+	super.hit damage, attacker
+	if self.dead then self.explode level, attacker
+end function
+
+// Blow up, as a monster of the given level.  `attacker` (who killed it, if
+// anyone) gets the points for any monsters the blast kills.
+ExplodingSnowGoon.explode = function(level, attacker)
+	if self.exploded then return
+	self.exploded = true
+	if not self.dead then
+		self.dead = true
+		self.releaseCells
+	end if
+	addBoom self.x, self.y, self.blastRadius
+	audio.playAt "explode", self.x
+	r = self.blastRadius
+	playerDamage = self.blastDamage * (1 + (level - 1) * 0.5)
+	for p in game.players
+		if p.state != "alive" then continue
+		if (p.x - self.x) ^ 2 + (p.y - self.y) ^ 2 < r * r then p.takeDamage playerDamage
+	end for
+	for e in game.enemies
+		if e.dead or e.id == self.id then continue
+		if (e.x - self.x) ^ 2 + (e.y - self.y) ^ 2 < r * r then e.hit self.monsterDamage * level, attacker
+	end for
+end function
+
+ExplodingSnowGoon.draw = function
+	if self.fuse <= 0 then
+		super.draw
+		return
+	end if
+	// fuse lit: swell up and flash
+	f = 1 - self.fuse / self.fuseTime
+	col = (self.level - 1) * sprites.ENEMY_WALK_FRAMES
+	tint = raylib.WHITE
+	if floor(self.fuse * 16) % 2 then tint = [255, 120, 90, 255]
+	sprites.drawScaled self.sprite, col, self.dir, self.x, self.y - sprites.CHAR_FOOT_OFFSET, 1 + f * 0.25, tint
+end function
+
 //======================================================================
 // Generators: destructible spawners that sit on a tile (marked "G" in the
 // level's tile map, so it's solid).  Like enemies, their level drops as
@@ -898,6 +1085,24 @@ ToyFort.spawnKind = ToySoldier
 ToyFort.interval = 4.5
 ToyFort.hpPerLevel = 4
 ToyFort.points = 80
+
+MutantSnowPile = new Generator
+MutantSnowPile.row = sprites.GENERATOR_NAMES.indexOf("mutantSnowPile")
+MutantSnowPile.spawnKind = MutantSnowGoon
+MutantSnowPile.interval = 4
+MutantSnowPile.hpPerLevel = 4
+MutantSnowPile.points = 60
+
+SpiderNest = new Generator
+SpiderNest.row = sprites.GENERATOR_NAMES.indexOf("spiderNest")
+SpiderNest.spawnKind = Spider
+SpiderNest.interval = 4
+
+HazardSnowPile = new Generator     // spawns Exploding Snow Goons, slowly
+HazardSnowPile.row = sprites.GENERATOR_NAMES.indexOf("hazardSnowPile")
+HazardSnowPile.spawnKind = ExplodingSnowGoon
+HazardSnowPile.interval = 9
+HazardSnowPile.points = 60
 
 //======================================================================
 // Shots
@@ -1130,6 +1335,19 @@ magicBlast = function(power, user)
 		if genLevels then addSparkle g.x, g.y
 		knockLevels g, genLevels, user
 	end for
+	if power >= config.MAGIC_WEB_POWER then clearWebsInView
+end function
+
+// Sweep away every spiderweb on screen (freeing anyone stuck in one).
+clearWebsInView = function
+	lv = game.level
+	for k in lv.webs.indexes
+		x = (k % 10000 + 0.5) * T     // (see dungeon.webKey)
+		y = (floor(k / 10000) + 0.5) * T
+		if not game.inView(x, y, 0) then continue
+		lv.webs.remove k
+		addSparkle x, y
+	end for
 end function
 
 // Take n levels off a monster or generator (destroying it if that's all
@@ -1192,6 +1410,17 @@ addSnowPuff = function(x, y, inward)
 	game.effects.push e
 end function
 
+// An explosion filling a circle of the given radius.
+addBoom = function(x, y, radius)
+	e = new SheetEffect
+	e.x = x
+	e.y = y
+	e.row = sprites.EFFECT_ROWS.boom
+	e.scale = radius * 2 / sprites.CELL
+	e.life = 0.4
+	game.effects.push e
+end function
+
 addSparkle = function(x, y)
 	e = new SheetEffect
 	e.x = x
@@ -1225,7 +1454,9 @@ end function
 kinds = {"Bug":Bug, "Gremlin":Gremlin, "Gingerbread":Gingerbread, "Grinch":Grinch,
   "Nutcracker":Nutcracker, "TrashPile":TrashPile, "GingerbreadHouse":GingerbreadHouse,
   "GrinchCave":GrinchCave, "ToyChest":ToyChest, "SnowGoon":SnowGoon, "ToySoldier":ToySoldier,
-  "SnowPile":SnowPile, "ToyFort":ToyFort, "Food":Food, "Treasure":Treasure,
+  "SnowPile":SnowPile, "ToyFort":ToyFort, "MutantSnowGoon":MutantSnowGoon,
+  "ExplodingSnowGoon":ExplodingSnowGoon, "MutantSnowPile":MutantSnowPile,
+  "HazardSnowPile":HazardSnowPile, "Spider":Spider, "SpiderNest":SpiderNest, "Food":Food, "Treasure":Treasure,
   "Key":Key, "Potion":Potion}
 
 // Make the object for a level spawn point, and add it to the right list.

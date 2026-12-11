@@ -42,6 +42,7 @@ newSheet = function(name)
 		globals.padY = padX + 4
 	end if
 	globals.img = raylib.GenImageColor(s.cols * C, s.rows * C, [0, 0, 0, 0])
+	resetClipped
 end function
 
 saveSheet = function(name)
@@ -234,15 +235,66 @@ drawHero = function(hero, dir, frame)
 	drawHeroHat hero, hx, hy, v
 end function
 
+// Character drawings can reach a little past the edge of their cell, which
+// would show up as stray slivers in the neighboring cells of the sheet.  So
+// each character cell is drawn alone on a slightly bigger scratch image, and
+// only the cell itself is copied into the sheet.  clipped tracks how much
+// got trimmed, for a summary when the sheet is saved.
+CLIP_MARGIN = 8
+clipped = {}
+
+resetClipped = function
+	globals.clipped = {"cells":0, "top":0, "bottom":0, "left":0, "right":0}
+end function
+
+drawCell = function(col, row, drawFn)
+	sheetImg = img
+	m = CLIP_MARGIN
+	size = C + m * 2
+	globals.img = raylib.GenImageColor(size, size, [0, 0, 0, 0])
+	globals.ox = m + padX
+	globals.oy = m + padY
+	drawFn
+	over = {"top":0, "bottom":0, "left":0, "right":0}
+	for y in range(0, size - 1)
+		for x in range(0, size - 1)
+			if x >= m and x < m + C and y >= m and y < m + C then continue
+			if raylib.GetImageColor(img, x, y).a == 0 then continue
+			if y < m then over.top = max(over.top, m - y)
+			if y >= m + C then over.bottom = max(over.bottom, y - m - C + 1)
+			if x < m then over.left = max(over.left, m - x)
+			if x >= m + C then over.right = max(over.right, x - m - C + 1)
+		end for
+	end for
+	if over.top or over.bottom or over.left or over.right then
+		clipped.cells += 1
+		for side in over.indexes
+			clipped[side] = max(clipped[side], over[side])
+		end for
+	end if
+	raylib.ImageDrawImageRec sheetImg, img, [m, m, C, C], [col * C, row * C], [255, 255, 255, 255]
+	raylib.UnloadImage img
+	globals.img = sheetImg
+end function
+
+reportClipped = function(name)
+	if not clipped.cells then return
+	parts = []
+	for side in ["top", "bottom", "left", "right"]
+		if clipped[side] then parts.push side + " " + clipped[side] + " px"
+	end for
+	print "  (" + name + ": " + clipped.cells + " cells drawn past their edges were trimmed: " + parts.join(", ") + ")"
+end function
+
 for hero in sprites.HERO_NAMES
 	newSheet hero
 	for dir in range(0, 7)
 		for frame in range(0, 3)
-			setCell frame, dir
-			drawHero hero, dir, frame
+			drawCell frame, dir, function; drawHero hero, dir, frame; end function
 		end for
 	end for
 	saveSheet hero
+	reportClipped hero
 end for
 
 //----------------------------------------------------------------------
@@ -407,12 +459,119 @@ drawToySoldier = function(dir, frame, c)
 	circle hx, -1, 2, [220, 30, 40, 255]           // plume
 end function
 
+drawMutantGoon = function(dir, frame, c)
+	v = sprites.dirVectors[dir]
+	bob = [0, -1, 1][frame]
+	wave = [0, 2, -2][frame]
+	stick = [110, 70, 35, 255]
+	wart = shade(c, 0.75)
+	ellipse 16, 28, 11, 2, shadow
+	// three stick arms: two on the goon's own left side, one on its right.
+	// Its left is on our right when it faces us, and on our left when it
+	// faces away (mirror the x coordinates with m).
+	if v[1] > -0.5 then m = function(x); return 32 - x; end function else m = function(x); return x; end function
+	line m(8), 19 + bob, m(1), 12 + bob + wave, 1, stick
+	line m(8), 25 + bob, m(1), 28 + bob - wave, 1, stick
+	line m(24), 21 + bob, m(31), 15 + bob - wave, 1, stick
+	circle 16, 21 + bob, 8, c                 // bottom snowball
+	circle 10, 12 + bob, 5, c                 // two lumpy heads, no hats
+	circle 21, 12 + bob - frame % 2, 5, c
+	pixel 13, 26 + bob, wart
+	pixel 19, 20 + bob, wart
+	pixel 21, 27 + bob, wart
+	if v[1] > -0.5 then
+		s = v[0] * 2
+		// left head: mismatched eyes
+		circle 8 + s, 11 + bob, 1, black
+		pixel 12 + s, 11 + bob, black
+		tri [10 + s, 13 + bob], [10 + s, 15 + bob], [13 + s + v[0] * 2, 14 + bob], [240, 130, 30, 255]
+		// right head: angry
+		h = 12 + bob - frame % 2
+		line 18 + s, h - 3, 20 + s, h - 2, 1, black
+		line 24 + s, h - 3, 22 + s, h - 2, 1, black
+		pixel 19 + s, h - 1, black
+		pixel 23 + s, h - 1, black
+		tri [21 + s, h + 1], [21 + s, h + 3], [25 + s + v[0] * 2, h + 2], [240, 130, 30, 255]
+		pixel 16, 21 + bob, black
+		pixel 16, 25 + bob, black
+	end if
+end function
+
+drawBoomGoon = function(dir, frame, c)
+	v = sprites.dirVectors[dir]
+	bob = [0, -1, 1][frame]
+	orange = [255, 120, 20, 255]
+	reflect = [235, 240, 120, 255]
+	stick = [110, 70, 35, 255]
+	ellipse 16, 28, 17, 2, shadow
+	line 1, 16 + bob, -2, 10 + bob - frame, 1, stick      // stubby arms
+	line 31, 16 + bob, 34, 10 + bob + frame - 2, 1, stick
+	ellipse 16, 18 + bob, 17, 12, c                       // one very fat snowball
+	ellipse 16, 15 + bob, 14, 7, orange                   // safety vest
+	rect 4, 12 + bob, 24, 2, reflect                      // reflective stripes
+	rect 4, 17 + bob, 24, 2, reflect
+	if v[1] > -0.5 then
+		rect 15, 8 + bob, 2, 15, c                        // vest opening, coal buttons
+		pixel 16, 15 + bob, black
+		pixel 16, 20 + bob, black
+		pixel 16, 26 + bob, black
+	else
+		rect 14, 8 + bob, 4, 14, reflect                  // back of the vest
+	end if
+	circle 16, 4 + bob, 5, c                              // small head
+	if v[1] > -0.5 then
+		ex = 16 + v[0] * 2
+		pixel ex - 2, 3 + bob, black
+		pixel ex + 2, 3 + bob, black
+		tri [ex, 5 + bob], [ex, 7 + bob], [ex + 4 + v[0] * 3, 6 + bob], [240, 130, 30, 255]
+	end if
+	// a fuse on top, sparking
+	line 16, 0 + bob, 18, -3 + bob, 1, [60, 50, 40, 255]
+	if frame != 1 then pixel 18, -4 + bob, [255, 230, 80, 255] else pixel 19, -4 + bob, [255, 120, 40, 255]
+end function
+
+drawSpider = function(dir, frame, c)
+	v = sprites.dirVectors[dir]
+	leg = shade(c, 0.55)
+	ellipse 16, 28, 10, 2, shadow
+	// eight legs, four a side, scuttling in alternate pairs
+	for i in range(0, 3)
+		f = 6 - i * 3.5
+		step = [0, 2, -2][frame]
+		if i % 2 then step = -step
+		for side in [-1, 1]
+			a = orient(16, 15, v, f * 0.5, side * 3)
+			b = orient(16, 15, v, f + step * side, side * 9)
+			d = orient(16, 15, v, f * 1.3 + step * side - 1, side * 13)
+			line a[0], a[1], b[0], b[1], 1, leg
+			line b[0], b[1], d[0], d[1], 1, leg
+		end for
+	end for
+	p = orient(16, 15, v, -4, 0)
+	circle p[0], p[1], 6, c                                  // abdomen
+	m = orient(16, 15, v, -5, 0)
+	circle m[0], m[1], 2, [200, 30, 40, 255]                 // a holly-berry marking
+	for sd in [-2, 2]
+		q = orient(16, 15, v, -3, sd)
+		pixel q[0], q[1], [50, 170, 70, 255]
+	end for
+	h = orient(16, 15, v, 4, 0)
+	circle h[0], h[1], 4, shade(c, 1.3)                      // head
+	for sd in [-2, -1, 1, 2]
+		e = orient(16, 15, v, 6 + (abs(sd) == 1), sd)
+		pixel e[0], e[1], [255, 80, 80, 255]
+	end for
+end function
+
 enemyDrawers = {"bug":@drawBug, "gremlin":@drawGremlin, "gingerbread":@drawGingerbread,
   "grinch":@drawGrinch, "nutcracker":@drawNutcracker, "snowgoon":@drawSnowGoon,
-  "toysoldier":@drawToySoldier}
+  "toysoldier":@drawToySoldier, "mutantgoon":@drawMutantGoon, "boomgoon":@drawBoomGoon,
+  "spider":@drawSpider}
 enemyColor = {"bug":[70, 150, 70, 255], "gremlin":[150, 90, 180, 255],
   "gingerbread":[185, 115, 55, 255], "grinch":[120, 185, 50, 255], "nutcracker":[200, 25, 35, 255],
-  "snowgoon":[245, 250, 255, 255], "toysoldier":[40, 80, 200, 255]}
+  "snowgoon":[245, 250, 255, 255], "toysoldier":[40, 80, 200, 255],
+  "mutantgoon":[210, 240, 190, 255], "boomgoon":[245, 250, 255, 255],
+  "spider":[115, 85, 140, 255]}
 
 for name in sprites.ENEMY_NAMES
 	newSheet name
@@ -421,12 +580,12 @@ for name in sprites.ENEMY_NAMES
 		c = shade(enemyColor[name], levelShade[level])
 		for dir in range(0, 7)
 			for frame in range(0, sprites.ENEMY_WALK_FRAMES - 1)
-				setCell level * sprites.ENEMY_WALK_FRAMES + frame, dir
-				drawer dir, frame, c
+				drawCell level * sprites.ENEMY_WALK_FRAMES + frame, dir, function; drawer dir, frame, c; end function
 			end for
 		end for
 	end for
 	saveSheet name
+	reportClipped name
 end for
 
 //----------------------------------------------------------------------
@@ -495,9 +654,56 @@ drawToyFort = function(f)
 	tri [16, 1], [16, 5], [23, 3], [40, 80, 200, 255]
 end function
 
+drawMutantSnowPile = function(f)
+	ellipse 16, 22, 15, 8, shade([180, 215, 175, 255], f)
+	circle 10, 17, 7, shade([205, 235, 195, 255], f)
+	circle 21, 18, 6, shade([195, 228, 185, 255], f)
+	circle 15, 11, 6, shade([220, 245, 210, 255], f)
+	stick = [110, 70, 35, 255]
+	line 20, 4, 23, 12, 1, stick                   // stick arms poking out
+	line 4, 8, 8, 14, 1, stick
+	line 27, 9, 25, 15, 1, stick
+	pixel 12, 10, black                            // and too many lumps of coal
+	pixel 17, 10, black
+	pixel 8, 16, black
+	pixel 23, 17, black
+end function
+
+drawHazardSnowPile = function(f)
+	ellipse 16, 22, 15, 8, shade([200, 215, 235, 255], f)
+	circle 10, 18, 7, shade([225, 235, 250, 255], f)
+	circle 22, 19, 6, shade([215, 228, 245, 255], f)
+	orange = [255, 120, 20, 255]
+	tri [10, 15], [22, 15], [16, 1], orange        // a traffic cone on top
+	rect 12, 7, 8, 2, white
+	rect 8, 14, 16, 3, orange
+	for x in [3, 9, 15, 21]                         // hazard stripes along the base
+		tri [x, 29], [x + 3, 29], [x + 6, 25], [250, 210, 30, 255]
+	end for
+end function
+
+drawSpiderNest = function(f)
+	strand = [220, 220, 230, 150]
+	line 1, 2, 16, 14, 1, strand                   // strands anchoring it
+	line 31, 3, 16, 14, 1, strand
+	line 2, 30, 16, 20, 1, strand
+	line 30, 29, 16, 20, 1, strand
+	silk = shade([235, 230, 215, 255], f)
+	ellipse 16, 15, 9, 13, silk                    // the cocoon
+	for y in [6, 11, 16, 21]
+		line 8, y, 24, y + 3, 1, shade(silk, 0.8)  // wrapped silk
+	end for
+	egg = shade([250, 240, 195, 255], f)
+	for e in [[8, 24], [13, 27], [19, 27], [24, 23], [16, 3]]
+		circle e[0], e[1], 3, egg                  // eggs bulging out
+		pixel e[0] - 1, e[1] - 1, white
+	end for
+end function
+
 genDrawers = {"trashPile":@drawTrashPile, "gingerbreadHouse":@drawGingerbreadHouse,
   "grinchCave":@drawGrinchCave, "toyChest":@drawToyChest, "snowPile":@drawSnowPile,
-  "toyFort":@drawToyFort}
+  "toyFort":@drawToyFort, "mutantSnowPile":@drawMutantSnowPile, "hazardSnowPile":@drawHazardSnowPile,
+  "spiderNest":@drawSpiderNest}
 
 newSheet "generators"
 for row in range(0, sprites.GENERATOR_NAMES.len - 1)
@@ -642,6 +848,26 @@ line 24, 17, 28, 8, 1, crack
 pixel 20, 6, shade(ice, 1.4)
 pixel 7, 25, shade(ice, 1.4)
 
+// spiderweb: drawn over the floor (and whoever's stuck in it), so it's
+// transparent between the threads.  Spokes run to the cell's edges and
+// corners, with rings of thread between them and a glint of tinsel.
+setCell sprites.TILE_COLS.web, 0
+thread = [240, 240, 250, 220]
+ends = [[16, 0], [31, 0], [31, 16], [31, 31], [16, 31], [0, 31], [0, 16], [0, 0]]
+for e in ends
+	line 16, 16, e[0], e[1], 1, thread
+end for
+for t in [0.28, 0.55, 0.82]
+	for i in range(0, 7)
+		a = ends[i]
+		b = ends[(i + 1) % 8]
+		sag = 1 - 0.08 * (t > 0.3)
+		line 16 + (a[0] - 16) * t, 16 + (a[1] - 16) * t, 16 + (b[0] - 16) * t * sag, 16 + (b[1] - 16) * t * sag, 1, thread
+	end for
+end for
+pixel 22, 9, [255, 255, 200, 255]
+pixel 9, 21, [200, 230, 255, 255]
+
 // teleporter pad: a frosty disc with a snowflake on it
 setCell sprites.TILE_COLS.teleporter, 0
 rect 0, 0, C, C, floorBase
@@ -696,6 +922,16 @@ for f in range(0, 3)
 		d = 5 + f * 3.5 + (k % 3)
 		sz = 2 - floor(f / 2)
 		circle 16 + cos(a) * d, 16 + sin(a) * d, sz, [235, 245, 255, 255 - f * 55]
+	end for
+	// explosion: a fireball swelling and fading, with chunks of snow flying
+	setCell f, sprites.EFFECT_ROWS.boom
+	circle 16, 16, 7 + f * 2.5, [255, 140 - f * 25, 30, 255 - f * 55]
+	circle 16, 16, 5 + f * 1.5, [255, 220, 90, 230 - f * 60]
+	circle 16, 16, 2 + f, [255, 255, 230, 200 - f * 60]
+	for k in range(0, 7)
+		a = k * pi / 4 + 0.4
+		d = 8 + f * 2.5
+		circle 16 + cos(a) * d, 16 + sin(a) * d, 1.5, [240, 245, 255, 255 - f * 60]
 	end for
 	setCell f, sprites.EFFECT_ROWS.magic
 	for k in range(0, 5)

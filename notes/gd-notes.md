@@ -31,9 +31,9 @@ This is a Christmas-themed Gauntlet clone, to be played by the family on Christm
 | Nutcracker | toy chest | slow, 3 HP per level, armor absorbs 1 damage per hit |
 | Snow Goon | snow pile (`S`; monster `s`) | lobber: keeps its distance, backs away from players who get close, and lobs snowballs that arc over walls and splash where the player was standing |
 | Toy Soldier | toy fort (`B`; monster `y`) | straight shooter: when lined up with a player (in one of the 8 directions), it stops, aims, and fires a musket ball. Walls stop musket balls. Also fights hand-to-hand |
-| Mutant Snow Goon | snow pile | TBD |
-| Exploding Snow Goon | snow pile | explodes when close to the player; AoE damage |
-| Christmas Spider | spider nest | occasionally drops sticky web which immobilizes player for a while |
+| Mutant Snow Goon | mutant snow pile (`U`; monster `u`) | two heads, three arms. A swarmer: tough (2 HP per level) and fast. 10% of the time (`MUTANT_PILE_CHANCE`), one that dies leaves a new mutant snow pile (level 1) on its tile, if the tile is bare floor that no one is standing on |
+| Exploding Snow Goon | hazard snow pile (`E`; monster `e`), which spawns slowly | very fat, in an orange safety vest. Waddles toward the nearest player; when it gets close, it lights its fuse, swells and flashes for 0.6 s, then explodes, hurting every player (50 at level 1, +50% per level) and monster (3 HP per level) within 56 px. It explodes when killed too, so shoot it from a distance; whoever killed it gets the points for monsters the blast kills, and a blast sets off other exploding goons |
+| Christmas Spider | spider nest (`W`; monster `w`) | a quick swarmer that spins a web on the tile it stands on every few seconds (bare floor only; at most `MAX_WEBS` per level). Spiders walk through webs; other monsters treat them as walls; shots (players' and monsters') fly through. A player whose center steps into a webbed tile is stuck: they can turn but not move, and pressing fire tears at the web instead of shooting, doing their shot damage every `WEB_TEAR_DELAY` (0.25 s). `WEB_HP` (8) damage clears it and frees them: about 0.5 s for the Warrior, 1.75 s for the Elf |
 
 ## Planned features (definitely in)
 
@@ -69,6 +69,8 @@ Attacks, as in Gauntlet:
   | 3 | Elf | all killed | 2 levels |
   | 4 | Wizard | all killed | all destroyed |
 
+  Magic of power 2 or more (`MAGIC_WEB_POWER`) also clears every spiderweb on screen, freeing anyone stuck in one.
+
   Shooting a potion sets it off two power levels lower, but at least power 1. This table is modeled on fan descriptions of the arcade game; we couldn't find the original's exact numbers.
 - Shooting food destroys it.
 
@@ -94,7 +96,8 @@ Health starts at 700 and drains 1 per second. Cookies & milk give +100, and pres
 ## Still to do / open questions
 
 - High-score entry (initials). For now, scores are saved under the hero's name in `assets/highscores.txt`.
-- Christmas Spiders (webs) and Snow goons are not implemented yet; the gremlin spawner is undecided.
+- The gremlin spawner is undecided.
+- Webs: should other monsters get stuck in them instead of being blocked? (For now they're blocked.)
 - Other Gauntlet II extras (special potions, amulets, force fields, stun tiles, movable walls) are undecided.
 - The levels in `assets/levels/` are test layouts only; all real levels will be designed later.
 - Map gamepads to heroes by controller name instead of plug-in order, once the colored gamepads arrive.

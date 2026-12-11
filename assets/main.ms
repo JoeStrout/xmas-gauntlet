@@ -146,6 +146,7 @@ game.spotIsFree = function(x, y)
 	for row in range(floor((y - h) / config.TILE), floor((y + h - 0.001) / config.TILE))
 		for col in range(floor((x - h) / config.TILE), floor((x + h - 0.001) / config.TILE))
 			if game.level.isSolid(col, row) or game.occupant(col, row) != null then return false
+			if game.level.hasWeb(col, row) then return false
 		end for
 	end for
 	return true
@@ -429,6 +430,7 @@ drawWorld = function
 	cam = {"offsetX":0, "offsetY":0, "targetX":game.camX, "targetY":game.camY, "zoom":config.ZOOM}
 	raylib.BeginMode2D cam
 	game.level.draw game.camX, game.camY, config.WORLD_VIEW_W, config.WORLD_VIEW_H
+	game.level.drawWebs game.camX, game.camY, config.WORLD_VIEW_W, config.WORLD_VIEW_H
 	m = config.TILE
 	for list in [game.items, game.generators, game.enemies, game.players, game.shots]
 		for a in list

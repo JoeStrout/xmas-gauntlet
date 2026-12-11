@@ -35,19 +35,25 @@ defaultLegend.r = ["Grinch", 1]
 defaultLegend.n = ["Nutcracker", 1]
 defaultLegend.s = ["SnowGoon", 1]
 defaultLegend.y = ["ToySoldier", 1]
+defaultLegend.w = ["Spider", 1]
+defaultLegend.u = ["MutantSnowGoon", 1]
+defaultLegend.e = ["ExplodingSnowGoon", 1]
 defaultLegend.T = ["TrashPile", 1]
 defaultLegend.H = ["GingerbreadHouse", 1]
 defaultLegend.C = ["GrinchCave", 1]
 defaultLegend.N = ["ToyChest", 1]
 defaultLegend.S = ["SnowPile", 1]
 defaultLegend.B = ["ToyFort", 1]
+defaultLegend.W = ["SpiderNest", 1]
+defaultLegend.U = ["MutantSnowPile", 1]
+defaultLegend.E = ["HazardSnowPile", 1]
 defaultLegend.F = ["Food", 1]
 defaultLegend["$"] = ["Treasure", 1]
 defaultLegend.K = ["Key", 1]
 defaultLegend.P = ["Potion", 1]
 
 GENERATOR_KINDS = {"TrashPile":1, "GingerbreadHouse":1, "GrinchCave":1, "ToyChest":1,
-  "SnowPile":1, "ToyFort":1}
+  "SnowPile":1, "ToyFort":1, "MutantSnowPile":1, "HazardSnowPile":1, "SpiderNest":1}
 
 Level = {}
 Level.name = ""
@@ -62,6 +68,8 @@ Level.wallHits = null // "col,row" -> shots a breakable wall has taken
 Level.wallFlash = null // "col,row" -> time (GetTime) until which it flashes
 Level.pads = null     // digit -> [col, row] of that teleporter pad
 Level.links = null    // digit -> digit of the pad it sends you to
+Level.webs = null     // webKey(col, row) -> damage the spiderweb there can still take
+Level.webFlash = null // webKey(col, row) -> time (GetTime) until which it flashes
 
 strip = function(s)
 	while s and (s[0] == " " or s[0] == char(9))
@@ -120,6 +128,8 @@ load = function(path)
 	lv.wallFlash = {}
 	lv.pads = {}
 	lv.links = {}
+	lv.webs = {}
+	lv.webFlash = {}
 	starts = []
 	legend = defaultLegend + {}
 	mapLines = []
@@ -206,6 +216,35 @@ end function
 
 Level.isSolid = function(col, row)
 	return SOLID.hasIndex(self.tile(col, row))
+end function
+
+//----------------------------------------------------------------------
+// Spiderwebs, left by Christmas Spiders.  A web sits on a floor tile
+// without changing it (shots fly right through), but it stops monsters
+// other than spiders, and catches any player who steps in.
+
+webKey = function(col, row)
+	return row * 10000 + col
+end function
+
+Level.hasWeb = function(col, row)
+	return self.webs.hasIndex(webKey(col, row))
+end function
+
+Level.addWeb = function(col, row)
+	self.webs[webKey(col, row)] = config.WEB_HP
+end function
+
+// A stuck player tears at the web at (col, row).  Returns true if that
+// cleared it away.
+Level.hitWeb = function(col, row, damage)
+	k = webKey(col, row)
+	if not self.webs.hasIndex(k) then return true
+	self.webs[k] -= damage
+	self.webFlash[k] = raylib.GetTime + 0.12
+	if self.webs[k] > 0 then return false
+	self.webs.remove k
+	return true
 end function
 
 // Where teleporter pad `digit` sends you: the pad named in its link, or
@@ -316,6 +355,25 @@ end function
 
 //----------------------------------------------------------------------
 // Drawing (called inside BeginMode2D, so coordinates are world units)
+
+// Webs are drawn on the floor, under everyone, a little bigger than their
+// tile.  A web that's been hit flashes, and frays as it weakens.
+Level.drawWebs = function(camX, camY, viewW, viewH)
+	if not self.webs then return
+	scale = 1.25
+	now = raylib.GetTime
+	for k in self.webs.indexes
+		col = k % 10000
+		row = floor(k / 10000)
+		x = (col + 0.5) * T
+		y = (row + 0.5) * T
+		if x < camX - T or x > camX + viewW + T or y < camY - T or y > camY + viewH + T then continue
+		a = 120 + 135 * self.webs[k] / config.WEB_HP
+		tint = [255, 255, 255, a]
+		if mapGet(self.webFlash, k, 0) > now then tint = [255, 255, 160, 255]
+		sprites.drawScaled "tiles", sprites.TILE_COLS.web, 0, x, y, scale, tint
+	end for
+end function
 
 WALLISH = {"#":1, "%":1}   // tiles that join up with walls visually
 

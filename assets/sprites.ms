@@ -25,8 +25,8 @@ dirIndex = function(dx, dy)
 end function
 
 HERO_NAMES = ["warrior", "valkyrie", "wizard", "elf"]
-ENEMY_NAMES = ["bug", "gremlin", "gingerbread", "grinch", "nutcracker", "snowgoon", "toysoldier"]
-GENERATOR_NAMES = ["trashPile", "gingerbreadHouse", "grinchCave", "toyChest", "snowPile", "toyFort"]
+ENEMY_NAMES = ["bug", "gremlin", "gingerbread", "grinch", "nutcracker", "snowgoon", "toysoldier", "mutantgoon", "boomgoon", "spider"]
+GENERATOR_NAMES = ["trashPile", "gingerbreadHouse", "grinchCave", "toyChest", "snowPile", "toyFort", "mutantSnowPile", "hazardSnowPile", "spiderNest"]
 ITEM_NAMES = ["food", "treasure", "key", "potion"]
 
 HERO_WALK_FRAMES = 3     // columns 0-2: walk cycle; column 3: attack pose
@@ -38,10 +38,10 @@ EFFECT_FRAMES = 4
 // Tiles sheet: row 0 holds single tiles (TILE_COLS); row 1 holds 16 wall
 // pieces, indexed by which neighbors are also walls:
 // 1 = wall to the north, 2 = east, 4 = south, 8 = west.
-TILE_COLS = {"floor0":0, "floor1":1, "floor2":2, "floor3":3, "door":4, "exit":5, "breakable":6, "teleporter":7}
+TILE_COLS = {"floor0":0, "floor1":1, "floor2":2, "floor3":3, "door":4, "exit":5, "breakable":6, "teleporter":7, "web":8}
 WALL_ROW = 1
 
-EFFECT_ROWS = {"poof":0, "magic":1, "snow":2}
+EFFECT_ROWS = {"poof":0, "magic":1, "snow":2, "boom":3}
 
 // Shots sheet: rows 0-3 are the heroes' shots (HERO_NAMES order); monsters'
 // missiles follow.

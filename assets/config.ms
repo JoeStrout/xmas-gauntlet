@@ -41,6 +41,15 @@ FIRST_LEVEL = 1
 MAGIC_MONSTER_LEVELS = [0, 1, 2, 3, 3]     // index = power
 MAGIC_GENERATOR_LEVELS = [0, 0, 1, 2, 3]
 SHOT_POTION_PENALTY = 2   // a shot potion goes off this much weaker (min power 1)
+MAGIC_WEB_POWER = 2       // magic this strong or stronger clears spiderwebs on screen
+
+MUTANT_PILE_CHANCE = 0.1  // chance a dying Mutant Snow Goon leaves a new snow pile
+
+// Spiderwebs: a player who steps into one is stuck until they tear it
+// apart by "shooting" (each try does their shot damage to the web).
+WEB_HP = 8              // damage it takes to tear a web away
+WEB_TEAR_DELAY = 0.25   // seconds between tries
+MAX_WEBS = 40           // spiders stop spinning webs when a level has this many
 
 WALL_HITS = 3           // shots it takes to knock down a breakable wall
 

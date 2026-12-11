@@ -420,6 +420,232 @@ rangedTest = function(g)
 	end for
 end function
 
+// Mutant and Exploding Snow Goons.  A dying mutant (with the pile chance
+// forced to 1) leaves a mutant snow pile on its tile; an exploding goon
+// walks up to a hero and blows up, hurting them; and one shot dead blows up
+// the monsters beside it, scoring for the shooter.
+goonTest = function(g)
+	T = config.TILE
+	lv = g.level
+	hero = null
+	for p in g.players
+		if p.state == "alive" and hero == null then hero = p
+	end for
+	if hero == null then return
+	saveE = g.enemies
+	saveShots = g.shots
+	// set the other heroes aside, so the monsters target this one
+	asideStates = {}
+	for q in g.players
+		if q != hero then
+			asideStates[q.heroIndex] = q.state
+			q.state = "exited"
+		end if
+	end for
+	// mutant: dies, leaves a pile
+	g.enemies = []
+	spot = lv.openSpotNear(hero.x + 4 * T, hero.y, @g.spotIsFree)
+	m = (new actors.MutantSnowGoon).init(spot[0], spot[1]).setLevel(1)
+	m.claimCells
+	g.enemies.push m
+	saveChance = config.MUTANT_PILE_CHANCE
+	config.MUTANT_PILE_CHANCE = 1
+	m.hit 100, hero
+	config.MUTANT_PILE_CHANCE = saveChance
+	col = floor(m.x / T)
+	row = floor(m.y / T)
+	gen = g.generatorAt(col, row)
+	print "  goon test: mutant died at " + col + "," + row + "; tile now '" + lv.tile(col, row) + "', pile: " + (gen != null)
+	if gen == null or not gen isa actors.MutantSnowPile or lv.tile(col, row) != "G" then
+		fail 6460, "dying mutant left no snow pile"
+	end if
+	if gen then gen.hit 999, null        // (clear it away again)
+	// exploding goon: walks up and blows up
+	g.enemies = []
+	g.shots = []
+	spot = null
+	pc = floor(hero.x / T)
+	pr = floor(hero.y / T)
+	for d in [[1, 0], [-1, 0], [0, 1], [0, -1]]
+		ok = true
+		for i in range(1, 4)
+			cx = (pc + d[0] * i + 0.5) * T
+			cy = (pr + d[1] * i + 0.5) * T
+			if lv.tile(pc + d[0] * i, pr + d[1] * i) != "." or not g.spotIsFree(cx, cy) then ok = false
+		end for
+		x = (pc + d[0] * 4 + 0.5) * T
+		y = (pr + d[1] * 4 + 0.5) * T
+		if ok and g.spotIsFree(x, y) then
+			spot = [x, y]
+			break
+		end if
+	end for
+	if spot == null then
+		print "  goon test: no clear line for an exploding goon"
+	else
+		hero.releaseCells
+		hero.place (pc + 0.5) * T, (pr + 0.5) * T
+		b = (new actors.ExplodingSnowGoon).init(spot[0], spot[1]).setLevel(1)
+		b.claimCells
+		g.enemies.push b
+		before = hero.health
+		for i in range(1, 300)
+			b.update 1/60
+			if b.dead then break
+		end for
+		print "  goon test: exploding goon dead: " + b.dead + " after " + round(i / 60, 2) + " s; " + hero.hero.name + " health " + round(before) + " -> " + round(hero.health)
+		if not b.dead or hero.health >= before then fail 6460, "exploding goon didn't blow up on the hero"
+		b.releaseCells
+	end if
+	// exploding goon shot dead next to a bug
+	g.enemies = []
+	spot = lv.openSpotNear(hero.x + 6 * T, hero.y, @g.spotIsFree)
+	b = (new actors.ExplodingSnowGoon).init(spot[0], spot[1]).setLevel(1)
+	b.claimCells
+	g.enemies.push b
+	spot = null    // a free tile right beside it (within the blast)
+	for d in [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]
+		x = b.x + d[0] * T
+		y = b.y + d[1] * T
+		if spot == null and lv.tileAt(x, y) == "." and g.spotIsFree(x, y) then spot = [x, y]
+	end for
+	if spot == null then spot = lv.openSpotNear(b.x + T, b.y, @g.spotIsFree)
+	bug = (new actors.Bug).init(spot[0], spot[1]).setLevel(3)
+	bug.claimCells
+	g.enemies.push bug
+	score = hero.score
+	b.hit 1, hero
+	print "  goon test: shot an exploding goon " + round(sqrt((bug.x - b.x)^2 + (bug.y - b.y)^2)) + " px from a level-3 bug: bug dead: " + bug.dead + "; score +" + (hero.score - score)
+	if not bug.dead then fail 6460, "exploding goon's blast didn't kill the bug beside it"
+	if hero.score - score != b.points + bug.points * 3 then fail 6460, "the shooter didn't get points for the blast"
+	bug.releaseCells
+	g.enemies = saveE
+	g.shots = saveShots
+	for q in g.players
+		if asideStates.hasIndex(q.heroIndex) then q.state = asideStates[q.heroIndex]
+	end for
+end function
+
+// Spiderwebs: a hero walks into a web and is stuck; holding fire tears it
+// away (taking WEB_HP / shot damage tries); webs stop a bug but not a
+// spider; shots fly through; and a spider spins webs.
+webTest = function(g)
+	T = config.TILE
+	lv = g.level
+	hero = null
+	for p in g.players
+		if p.state == "alive" and hero == null then hero = p
+	end for
+	if hero == null then return
+	asideStates = {}
+	for q in g.players
+		if q != hero then
+			asideStates[q.heroIndex] = q.state
+			q.state = "exited"
+		end if
+	end for
+	saveControls = hero.controls
+	ctl = {"stick":[0, 0], "fireDown":false, "firePressed":false, "magicPressed":false}
+	hero.controls = ctl
+	// find a clear spot with clear floor beside it
+	spot = null
+	for radius in range(0, 6)
+		for dr in range(-radius, radius)
+			for dc in range(-radius, radius)
+				if spot then break
+				c = floor(hero.x / T) + dc
+				r = floor(hero.y / T) + dr
+				x = (c + 0.5) * T
+				y = (r + 0.5) * T
+				if lv.tile(c, r) == "." and lv.tile(c + 1, r) == "." and g.spotIsFree(x, y) and g.spotIsFree(x + T, y) and g.inView(x + T, y, -T) then spot = [c, r]
+			end for
+		end for
+	end for
+	if spot == null then
+		print "  web test: no room"
+	else
+		col = spot[0] + 1
+		row = spot[1]
+		hero.releaseCells
+		hero.place (spot[0] + 0.5) * T, (row + 0.5) * T
+		lv.addWeb col, row
+		ctl.stick = [1, 0]
+		for i in range(1, 120)
+			hero.update 1/60
+			if hero.stuck then break
+		end for
+		x0 = hero.x
+		for j in range(1, 30)
+			hero.update 1/60
+		end for
+		print "  web test: " + hero.hero.name + " walked into a web: stuck " + hero.stuck + " after " + i + " frames; moved " + round(hero.x - x0, 1) + " px in the next 30"
+		if not hero.stuck or hero.x != x0 then fail 6470, "web didn't hold the hero"
+		ctl.fireDown = true
+		shotsBefore = g.shots.len
+		for i in range(1, 600)
+			hero.update 1/60
+			if not hero.stuck then break
+		end for
+		ctl.fireDown = false
+		tries = ceil(config.WEB_HP / hero.hero.shotDamage)
+		print "  web test: holding fire freed the hero after " + round(i / 60, 2) + " s (" + tries + " tries expected); web gone: " + (not lv.hasWeb(col, row)) + "; shots fired: " + (g.shots.len - shotsBefore)
+		if hero.stuck or lv.hasWeb(col, row) then fail 6470, "couldn't tear the web away"
+		if g.shots.len != shotsBefore then fail 6470, "a stuck hero fired real shots"
+		if abs(i / 60 - (tries - 1) * config.WEB_TEAR_DELAY) > 0.1 then fail 6470, "tearing the web took the wrong time"
+		// a bug can't walk into a web, but a spider can; a shot flies through
+		hero.releaseCells
+		hero.place (spot[0] + 0.5) * T, (row + 0.5) * T
+		hero.claimCells
+		lv.addWeb col, row
+		bug = (new actors.Bug).init(0, 0)
+		spider = (new actors.Spider).init(0, 0)
+		bugBlocked = bug.blockerAt((col + 0.5) * T, (row + 0.5) * T)
+		spiderBlocked = spider.blockerAt((col + 0.5) * T, (row + 0.5) * T)
+		print "  web test: a bug moving into a web meets " + bugBlocked + "; a spider meets " + spiderBlocked
+		if bugBlocked != "wall" then fail 6470, "web didn't stop a bug"
+		if spiderBlocked != null then fail 6470, "web stopped a spider"
+		shot = (new actors.Shot).init(hero.x + 10, hero.y)
+		shot.vx = 300
+		for i in range(1, 12)
+			shot.update 1/60
+		end for
+		print "  web test: a shot crossed the web to x=" + round(shot.x) + " (web ends at " + (col + 1) * T + "); still flying: " + (not shot.dead)
+		if shot.dead and shot.x < (col + 1) * T then fail 6470, "web stopped a shot"
+		lv.webs.remove dungeon.webKey(col, row)
+		// a spider spins a web where it stands
+		spider = (new actors.Spider).init((col + 0.5) * T, (row + 0.5) * T)
+		spider.claimCells
+		spider.webTimer = 0
+		saveE = g.enemies
+		g.enemies = [spider]
+		spider.update 1/60
+		sc = floor(spider.x / T)
+		sr = floor(spider.y / T)
+		print "  web test: spider spun a web at " + sc + "," + sr + ": " + lv.hasWeb(sc, sr)
+		if not lv.hasWeb(sc, sr) then fail 6470, "spider didn't spin a web"
+		lv.webs.remove dungeon.webKey(sc, sr)
+		spider.releaseCells
+		// magic: power 1 leaves webs alone; MAGIC_WEB_POWER clears them
+		saveG = g.generators
+		g.enemies = []
+		g.generators = []
+		lv.addWeb col, row
+		actors.magicBlast config.MAGIC_WEB_POWER - 1, null
+		weak = lv.hasWeb(col, row)
+		actors.magicBlast config.MAGIC_WEB_POWER, null
+		strong = lv.hasWeb(col, row)
+		print "  web test: web left after power " + (config.MAGIC_WEB_POWER - 1) + " magic: " + weak + "; after power " + config.MAGIC_WEB_POWER + ": " + strong
+		if not weak or strong then fail 6470, "magic didn't clear webs at the right power"
+		lv.webs.remove dungeon.webKey(col, row)
+		g.enemies = saveE
+		g.generators = saveG
+	end if
+	hero.controls = saveControls
+	for q in g.players
+		if asideStates.hasIndex(q.heroIndex) then q.state = asideStates[q.heroIndex]
+	end for
+end function
+
 // Teleporters (level 2): pad 3 has no link, so it sends you to the nearest
 // pad, 4; you mustn't bounce straight back; pads 1 <-> 2 are too far apart
 // for the team to fit on one screen, so pad 1 works only for a lone hero.
@@ -650,6 +876,8 @@ globals.testDriver = function(frame)
 	end if
 	if frame == 6400 and g.state == "playing" then magicTest g
 	if frame == 6450 and g.state == "playing" then rangedTest g
+	if frame == 6460 and g.state == "playing" then goonTest g
+	if frame == 6470 and g.state == "playing" then webTest g
 	if frame == 6500 and g.state == "playing" then stressTest g
 	if frame == 900 and g.players then
 		g.players[0].potions = 3

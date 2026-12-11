@@ -22,6 +22,12 @@ them with a real sound of the same name.
 | splat | a snowball lands |
 | teleport | a player vanishes from a teleporter pad |
 | teleportIn | a player reappears at a teleporter pad |
+| mutate | a dying Mutant Snow Goon leaves a new snow pile |
+| fuse | an Exploding Snow Goon lights its fuse (about 0.6 s before it blows) |
+| explode | an Exploding Snow Goon blows up |
+| stuck | a player is caught in a spiderweb |
+| webHit | a stuck player tears at the web |
+| webBreak | the web gives way and the player is free |
 | playerHurt | a player takes damage |
 | playerDie | a player's health runs out |
 | food | cookies & milk picked up |
