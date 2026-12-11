@@ -1,4 +1,5 @@
 ;name: The Gingerbread Maze
+;music: deck
 ;define h = GingerbreadHouse 2
 ;define c = GrinchCave 1
 ;define & = Treasure 1 hidden

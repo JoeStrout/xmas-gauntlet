@@ -6,7 +6,9 @@
 //   sfx/<name>.wav            -- sound effects (names in SFX_NAMES)
 //   voice/<line>_<hero>.wav   -- hero-specific voice clip, e.g. needsFood_elf.wav
 //   voice/<line>.wav          -- generic voice clip, used if no hero-specific one
-//   music/<track>.ogg|mp3|wav -- background music (tracks: title, level)
+//   music/<track>.ogg|mp3|wav -- recorded background music (tracks: title, level)
+//   bgm/<track>.mid           -- chiptune music, played by bgm.ms if there's no
+//                                recorded track of that name
 
 SFX_NAMES = ["shoot", "hitEnemy", "enemyDie", "hitGenerator", "generatorDie",
   "playerHurt", "playerDie", "food", "treasure", "key", "potion", "door",
@@ -25,6 +27,8 @@ VOICE_LINES.doorsOpen = "All doors are now open!"
 VOICE_LINES.wallsToExits = "All walls are now exits!"
 VOICE_LINES.gameOver = "Game over. Merry Christmas!"
 
+import "bgm"
+
 ALIASES_PER_SOUND = 4   // how many copies of one sound may overlap
 
 assetsDir = "."
@@ -37,6 +41,8 @@ musicName = ""
 
 init = function(dir)
 	outer.assetsDir = dir
+	bgm.defaultDir = file.child(dir, "bgm")
+	bgm.setVolume 0.6
 	for name in SFX_NAMES
 		path = file.child(dir, "sfx/" + name + ".wav")
 		if not file.exists(path) then continue
@@ -115,6 +121,16 @@ playMusic = function(trackName)
 			return
 		end if
 	end for
+	if bgm.exists(trackName) then bgm.play trackName
+end function
+
+// The beat of the music now playing (see bgm.beatInfo).  For recorded
+// music, or none, it is a steady 120 bpm in 4/4.
+musicBeat = function
+	info = bgm.beatInfo
+	if info then return info
+	beat = time * 2
+	return {"beat":beat, "measure":floor(beat / 4), "beatInMeasure":beat % 4, "perMeasure":4}
 end function
 
 stopMusic = function
@@ -124,10 +140,12 @@ stopMusic = function
 	end if
 	outer.music = null
 	outer.musicName = ""
+	bgm.stop
 end function
 
 update = function(dt)
 	if music then raylib.UpdateMusicStream music
+	bgm.update
 	if currentVoice then
 		currentVoice.timeLeft -= dt
 		stillPlaying = false

@@ -13,6 +13,7 @@ From this folder:
 - `./raylib-miniscript tools/check_levels.ms [level]`: check that no level can trap the players, whatever doors they spend their keys on. Run this after editing a level.
 - `./raylib-miniscript tools/make_standin_art.ms`: regenerate stand-in sprite sheets (no window needed)
 - `./raylib-miniscript tools/make_standin_sounds.ms`: regenerate stand-in sound effects
+- `./raylib-miniscript assets/bgm.ms`: chiptune jukebox for the MIDI songs in `assets/bgm` (`--info` prints song stats with no window; `--wav NAME OUT.wav [SECONDS]` renders a song to a file)
 
 `raylib-miniscript` is a symlink to the engine build in `../raylib-miniscript`;
 its API is in `../raylib-miniscript/API_DOC.md`.
@@ -25,6 +26,7 @@ its API is in `../raylib-miniscript/API_DOC.md`.
 - `sprites.ms`: sprite sheet layouts (shared with the art tool) and drawing
 - `input.ms`: per-hero controls (gamepad plus optional keyboard)
 - `audio.ms`: sound effects, voice lines with captions, music
+- `bgm.ms`: background music synthesized live from MIDI files (`bgm.play name`, then `bgm.update` every frame); runs on its own as a jukebox
 - `dungeon.ms`: level file parsing, tile queries, tile drawing
 - `actors.ms`: players, enemies, generators, shots, items, effects. Collision uses a Gauntlet-style occupancy grid (`Actor.blockerAt`, `claimCells`, `tryMove`): always move actors with `tryMove` or `place`, and call `releaseCells` when one leaves play, or the grid goes stale. The headless test checks the grid's invariants.
 - `hud.ms`: status panel and on-screen messages
@@ -35,4 +37,6 @@ its API is in `../raylib-miniscript/API_DOC.md`.
 - No built-in `min`, `max`, `map.get`, `map.clear` or `string.trim`.
 - `continue` is a keyword, so `map.continue` doesn't parse; use `map["continue"]`.
 - `print a, b` treats `b` as the line delimiter, not a second value.
+- End scripts with `exit` so the window closes cleanly. A module that can also run on its own checks `refEquals(locals, globals)` and exits only in that branch.
+- Colors are lists, `[r, g, b, a]`; there is no `raylib.Color` constructor.
 - Opening a window needs the command to start with `./raylib-miniscript` (it's in `sandbox.excludedCommands` in `.claude/settings.local.json`); don't wrap it in `cd` or `timeout`, and don't pipe or redirect its output (any of those makes it run sandboxed, and the window hangs). Image-only drawing (`ImageDraw*`) works even inside the sandbox.

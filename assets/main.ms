@@ -215,7 +215,6 @@ game.startGame = function
 	self.players = []
 	self.loadLevel config.FIRST_LEVEL
 	self.setState "playing"
-	audio.playMusic "level"
 end function
 
 game.endGame = function
@@ -225,7 +224,7 @@ game.endGame = function
 	self.players = []
 	self.setState "gameover"
 	audio.say "gameOver"
-	audio.playMusic "title"
+	audio.playMusic config.TITLE_MUSIC
 end function
 
 levelPath = function(num)
@@ -262,6 +261,7 @@ game.loadLevel = function(num)
 		i += 1
 	end for
 	self.updateCamera true
+	if lv.music then audio.playMusic lv.music else audio.playMusic "level"
 	if num > config.FIRST_LEVEL then audio.say "levelStart"
 end function
 
@@ -451,17 +451,44 @@ drawHighScores = function(cx, y)
 	end for
 end function
 
+// Title-screen dance: each hero walks a little square, one side per measure
+// of the music, taking two steps per beat.  Neighbors go opposite ways.
+DANCE_STEP = 70     // pixels walked in one measure
+DANCE_CW = [[0, 1, 4], [1, 0, 2], [0, -1, 0], [-1, 0, 6]]    // dx, dy, facing: S E N W
+DANCE_CCW = [[0, 1, 4], [-1, 0, 6], [0, -1, 0], [1, 0, 2]]   // S W N E
+
+dancePose = function(heroIndex, beat)
+	moves = DANCE_CW
+	if heroIndex % 2 then moves = DANCE_CCW
+	side = beat.measure % 4
+	t = beat.beatInMeasure / beat.perMeasure   // how far along this side
+	x = 0
+	y = 0
+	for k in range(0, side - 1, 1)
+		x += moves[k][0]
+		y += moves[k][1]
+	end for
+	m = moves[side]
+	pose = {}
+	pose.dx = (x + m[0] * t - 0.5 * (moves[0][0] + moves[1][0])) * DANCE_STEP
+	pose.dy = (y + m[1] * t - 0.5) * DANCE_STEP
+	pose.dir = m[2]
+	pose.frame = floor(beat.beat * 2) % sprites.HERO_WALK_FRAMES
+	return pose
+end function
+
 drawTitle = function
 	raylib.DrawRectangleGradientV 0, 0, config.SCREEN_W, config.SCREEN_H, [10, 15, 40, 255], [30, 50, 90, 255]
 	drawSnow
 	cx = config.SCREEN_W / 2
 	hud.centerText "A VERY GAUNTLET", cx, 90, 110, [220, 40, 50, 255]
 	hud.centerText "CHRISTMAS", cx, 210, 140, [60, 190, 80, 255]
+	beat = audio.musicBeat
 	for i in range(0, 3)
 		hero = actors.heroes[i]
 		x = config.SCREEN_W * (i + 1) / 5
-		frame = floor(raylib.GetTime * 6) % sprites.HERO_WALK_FRAMES
-		sprites.drawScaled hero.sprite, frame, 4, x, 490, 3.5
+		pose = dancePose(i, beat)
+		sprites.drawScaled hero.sprite, pose.frame, pose.dir, x + pose.dx, 465 + pose.dy, 3.5
 		hud.centerText hero.name.upper, x, 600, 44, hero.color
 		if hud.blink then hud.centerText "PRESS FIRE", x, 655, 30, [255, 255, 255, 255]
 		hud.centerText input.heroControls[i].describe, x, 700, 18, [170, 180, 190, 255]
@@ -526,7 +553,7 @@ runGame = function
 	sprites.loadAll ASSETS
 	audio.init ASSETS
 	loadHighScores
-	audio.playMusic "title"
+	audio.playMusic config.TITLE_MUSIC
 	frame = 0
 	while true
 		dt = min(raylib.GetFrameTime, 0.05)

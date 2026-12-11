@@ -68,5 +68,33 @@ recordings.
 
 | Track | When |
 |-------|------|
-| title | title and game-over screens |
+| title | title and game-over screens (the name is `config.TITLE_MUSIC`, now "peanuts 0.9" from `assets/bgm`) |
 | level | during play |
+
+## Chiptune music: `assets/bgm/<name>.mid`
+
+`bgm.ms` plays standard MIDI files live, as chiptune. Each level chooses its
+song with a `;music: NAME` line, for example `;music: deck`. A level with no such
+line plays the "level" track. `audio.playMusic` uses a recorded track from
+`assets/music` if there is one with that name, and otherwise the bgm song.
+The same song carries on, without restarting, from one level to the next.
+A bgm song name can end with a tempo factor, for example `;music: deck 0.9`
+(10% slower) or `"peanuts 0.9"` in `config.TITLE_MUSIC`. Only the speed changes,
+not the pitch. In the jukebox, `[` and `]` change the tempo in 5% steps, so
+you can try settings out.
+
+- **Melodic channels:** a 32-step NES-style triangle wave. A short attack, a gentle decay to 60%, and a 60 ms release.
+- **Drum channel (MIDI channel 10):**
+  - kick and toms are pitch-swept triangle thumps;
+  - snare, hi-hats and cymbals are noise bursts;
+  - other percussion is a short tick.
+- **MIDI messages used:** velocity, volume (CC7), expression (CC11), sustain pedal (CC64), pitch bend (±2 semitones), and all-notes-off. Program changes are ignored.
+- **Limits:** up to 16 notes at once. Over that, the oldest released note gives way, or else the oldest note.
+- **Output:** 22050 Hz mono. Synthesis takes about 3% of real time.
+- **Waveform:** `bgm.waveMode` is `"mixed"` by default: the highest-pitched channel gets a pulse wave and the other parts get triangles. It can also be `"triangle"` or `"pulse"`. Press W in the jukebox to try them.
+
+**Beat tracking:** `bgm.beatInfo` gives the beat being heard as a map: `{beat, measure, beatInMeasure, perMeasure}`.
+- It allows for the audio still waiting in the buffers, about 0.1 to 0.2 s.
+- The beat comes from the file's own tempo and time signature, and is 4/4 if the file has none.
+- The title-screen dance uses it, through `audio.musicBeat`.
+- Some files were played in live, without a click track. For those, the file's beat grid has nothing to do with what you hear. The worst are bells, deck, jngbell1 and silentnight; grinch, tannenbaum and spfairies are partly off.

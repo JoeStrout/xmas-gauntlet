@@ -12,6 +12,8 @@
 //
 // Lines starting with ";" are metadata:
 //   ;name: Santa's Workshop
+//   ;music: jngbell1             (a song in assets/bgm, or a track in assets/music)
+//   ;music: deck 0.9             (a bgm song can have a tempo: 0.9 = 10% slower)
 //   ;define t = TrashPile 3      (char = kind level)
 //   ;define & = Treasure 1 hidden   (a breakable wall with this hidden inside;
 //                                   revealed when the wall is shot down)
@@ -49,6 +51,7 @@ GENERATOR_KINDS = {"TrashPile":1, "GingerbreadHouse":1, "GrinchCave":1, "ToyChes
 
 Level = {}
 Level.name = ""
+Level.music = ""      // background music (see audio.playMusic); "" for the default
 Level.cols = 0
 Level.rows = 0
 Level.tiles = null    // list of rows; each row is a list of 1-character strings
@@ -125,6 +128,7 @@ load = function(path)
 		if not mapLines and parseLink(line, lv.links) then continue
 		if line and line[0] == ";" then
 			if line.indexOf(";name:") == 0 then lv.name = strip(line[6:])
+			if line.indexOf(";music:") == 0 then lv.music = strip(line[7:])
 			if line.indexOf(";define") == 0 then parseDefine line, legend
 			continue
 		end if

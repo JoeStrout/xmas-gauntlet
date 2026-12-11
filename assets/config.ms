@@ -51,3 +51,8 @@ WALLS_EXIT_TIME = 480   // seconds on a level before every wall becomes an exit
 // Teleporter pads: seconds to vanish from one pad, and to reappear at the other
 TELEPORT_OUT_TIME = 0.35
 TELEPORT_IN_TIME = 0.35
+
+// Music for the title and game-over screens: a song in assets/bgm, or a
+// recorded track in assets/music (levels choose theirs with ";music:").
+// A bgm song may be followed by a tempo: "peanuts 0.9" plays it 10% slower.
+TITLE_MUSIC = "peanuts 0.9"

@@ -144,3 +144,4 @@ else
 		num += 1
 	end while
 end if
+exit

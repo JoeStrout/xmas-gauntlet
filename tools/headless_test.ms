@@ -162,6 +162,17 @@ sendToExit = function(g, justOne)
 	print "  everyone steps onto the exit"
 end function
 
+// The right song should be playing: the level's ";music:" song, or the
+// title music (pass it as want).
+checkMusic = function(g, want=null)
+	if want == null then want = g.level.music
+	name = "(none)"
+	if audio.bgm.current then name = audio.bgm.current.name + " " + audio.bgm.synth.tempo
+	spec = audio.bgm.parseSpec(want)
+	print "  music: " + name + " (want " + want + ")"
+	if name != spec[0] + " " + spec[1] then print "  FAIL: wrong music in state " + g.state
+end function
+
 exitTest = function(frame, g)
 	if frame == 1490 then gatherNearExit g
 	if frame == 1500 then sendToExit g, true
@@ -173,11 +184,13 @@ exitTest = function(frame, g)
 		end for
 		print "  after one exit: level " + g.levelNum + " " + states.join(" ")
 		if g.levelNum != 1 then print "  FAIL: level advanced when only one player exited"
+		checkMusic g
 	end if
 	if frame == 1600 then sendToExit g, false
 	if frame == 1700 then
 		print "  after all exited: level " + g.levelNum
 		if g.levelNum != 2 then print "  FAIL: level did not advance after everyone exited"
+		checkMusic g
 	end if
 end function
 
@@ -616,6 +629,7 @@ globals.testDriver = function(frame)
 		globals.startTime = time
 	end if
 	g = globals.game
+	if frame == 5 then checkMusic g, config.TITLE_MUSIC
 	if frame == 10 then press heroKeys[0].fire      // Warrior joins (starts the game)
 	if frame == 20 then press heroKeys[1].fire      // Valkyrie joins
 	if frame >= 30 and frame < 200 then keysDown[heroKeys[0].right] = 1
