@@ -1,7 +1,7 @@
 // sprites.ms: sprite sheet layout, loading, and drawing.
 //
 // This module is the single source of truth for how sprite sheets are laid
-// out; both the game and tools/make_standin_art.ms use it.  See
+// out; both the game and gfx-work/make_standin_art.ms use it.  See
 // notes/art-spec.md for the same information written for artists.
 //
 // Map tiles, items, generators, shots, and effects use 32x32 cells (one map
@@ -84,7 +84,7 @@ loadAll = function(assetsDir)
 		path = file.child(assetsDir, sheets[name].file)
 		tex = raylib.LoadTexture(path)
 		if tex == null then
-			print "Missing sprite sheet: " + path + " (run tools/make_standin_art.ms)"
+			print "Missing sprite sheet: " + path + " (run gfx-work/make_standin_art.ms)"
 		end if
 		textures[name] = tex
 	end for

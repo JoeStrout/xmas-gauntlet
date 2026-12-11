@@ -11,7 +11,7 @@ From this folder:
 - `./raylib-miniscript tools/headless_test.ms [frames] [seed]`: run game logic with no window, using stubbed drawing and scripted/random input. Run this after code changes.
 - `./raylib-miniscript tools/headless_test.ms 1600 1 --visual DIR`: the same scripted input, but with a real window, saving 1920×1080 screenshots to DIR (use the scratchpad). Use this to check rendering.
 - `./raylib-miniscript tools/check_levels.ms [level]`: check that no level can trap the players, whatever doors they spend their keys on. Run this after editing a level.
-- `./raylib-miniscript tools/make_standin_art.ms`: regenerate stand-in sprite sheets (no window needed)
+- `./raylib-miniscript gfx-work/make_standin_art.ms`: regenerate stand-in sprite sheets (no window needed)
 - `./raylib-miniscript tools/make_standin_sounds.ms`: regenerate stand-in sound effects
 - `./raylib-miniscript assets/bgm.ms`: chiptune jukebox for the MIDI songs in `assets/bgm` (`--info` prints song stats with no window; `--wav NAME OUT.wav [SECONDS]` renders a song to a file)
 

@@ -3,7 +3,7 @@
 // assets/sprites.ms specifies.  Replace any of them with real art any time.
 //
 // Run from the project folder (no window needed):
-//     ./raylib-miniscript tools/make_standin_art.ms
+//     ./raylib-miniscript gfx-work/make_standin_art.ms
 
 env.MS_IMPORT_PATH = env.MS_IMPORT_PATH + ":" + file.child(file.curdir, "assets")
 import "sprites"

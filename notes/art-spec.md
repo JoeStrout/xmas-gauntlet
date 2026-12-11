@@ -1,7 +1,7 @@
 # Art Spec: Sprite Sheets
 
 All game graphics come from PNG sprite sheets in `assets/sprites/`. The
-stand-in sheets there now are drawn by `tools/make_standin_art.ms`; replace any
+stand-in sheets there now are drawn by `gfx-work/make_standin_art.ms`; replace any
 sheet with real art (same file name, same layout) and the game picks it up.
 
 The layout is defined in code in `assets/sprites.ms`; this file describes the
