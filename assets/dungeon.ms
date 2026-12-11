@@ -378,13 +378,49 @@ end function
 
 WALLISH = {"#":1, "%":1}   // tiles that join up with walls visually
 
-Level.wallMask = function(col, row)
+Level.isWallish = function(col, row)
+	return WALLISH.hasIndex(self.tile(col, row))
+end function
+
+// Which wall piece (see sprites.WALL_ROW) a quarter of a wall tile comes
+// from, given whether its vertical neighbor, horizontal neighbor, and the
+// diagonal between them are walls.
+quarterPiece = function(v, h, d)
+	if v and h then
+		if d then return 4 else return 3
+	end if
+	if v then return 1
+	if h then return 2
+	return 0
+end function
+
+// Draw a wall tile (brick or ice) out of four quarter pieces.
+Level.drawWall = function(col, row, x, y, sheetRow, tint=null)
+	n = self.isWallish(col, row - 1)
+	e = self.isWallish(col + 1, row)
+	s = self.isWallish(col, row + 1)
+	w = self.isWallish(col - 1, row)
+	sprites.drawQuarter "tiles", quarterPiece(n, w, self.isWallish(col - 1, row - 1)), sheetRow, 0, 0, x, y, tint
+	sprites.drawQuarter "tiles", quarterPiece(n, e, self.isWallish(col + 1, row - 1)), sheetRow, 1, 0, x, y, tint
+	sprites.drawQuarter "tiles", quarterPiece(s, w, self.isWallish(col - 1, row + 1)), sheetRow, 0, 1, x, y, tint
+	sprites.drawQuarter "tiles", quarterPiece(s, e, self.isWallish(col + 1, row + 1)), sheetRow, 1, 1, x, y, tint
+end function
+
+// The shadow that walls cast on a non-wall tile (see sprites.SHADOW_ROW).
+Level.shadowMask = function(col, row)
 	m = 0
-	if WALLISH.hasIndex(self.tile(col, row - 1)) then m += 1
-	if WALLISH.hasIndex(self.tile(col + 1, row)) then m += 2
-	if WALLISH.hasIndex(self.tile(col, row + 1)) then m += 4
-	if WALLISH.hasIndex(self.tile(col - 1, row)) then m += 8
+	if self.isWallish(col - 1, row) then m += 1
+	if self.isWallish(col - 1, row + 1) then m += 2
+	if self.isWallish(col, row + 1) then m += 4
 	return m
+end function
+
+// A door runs north-south if it continues (or meets a wall) only to the
+// north or south; otherwise it runs east-west.
+Level.doorIsVertical = function(col, row)
+	ends = {"#":1, "%":1, "D":1}
+	if ends.hasIndex(self.tile(col - 1, row)) or ends.hasIndex(self.tile(col + 1, row)) then return false
+	return ends.hasIndex(self.tile(col, row - 1)) or ends.hasIndex(self.tile(col, row + 1))
 end function
 
 Level.draw = function(camX, camY, viewW, viewH)
@@ -393,26 +429,38 @@ Level.draw = function(camX, camY, viewW, viewH)
 	r0 = floor(camY / T)
 	r1 = floor((camY + viewH) / T)
 	tc = sprites.TILE_COLS
+	now = raylib.GetTime
 	for row in range(r0, r1)
 		y = row * T
 		for col in range(c0, c1)
 			t = self.tile(col, row)
 			x = col * T
 			if t == "#" then
-				sprites.drawAt "tiles", self.wallMask(col, row), sprites.WALL_ROW, x, y
+				self.drawWall col, row, x, y, sprites.WALL_ROW
+				continue
 			else if t == "%" then
+				flash = mapGet(self.wallFlash, col + "," + row, 0) > now
 				tint = null
-				if mapGet(self.wallFlash, col + "," + row, 0) > raylib.GetTime then tint = [255, 255, 160, 255]
-				sprites.drawAt "tiles", tc.breakable, 0, x, y, tint
-				if tint then raylib.DrawRectangle x, y, T, T, [255, 255, 255, 140]
-			else if t == "D" then
-				sprites.drawAt "tiles", tc.door, 0, x, y
-			else if t == "X" then
+				if flash then tint = [255, 255, 160, 255]
+				self.drawWall col, row, x, y, sprites.ICE_ROW, tint
+				if flash then raylib.DrawRectangle x, y, T, T, [255, 255, 255, 140]
+				continue
+			end if
+			if t == "X" then
 				sprites.drawAt "tiles", tc.exit, 0, x, y
 			else if isPad(t) then
 				sprites.drawAt "tiles", tc.teleporter, 0, x, y
 			else
 				sprites.drawAt "tiles", (col * 7 + row * 13) % 4, 0, x, y
+			end if
+			m = self.shadowMask(col, row)
+			if m then sprites.drawAt "tiles", m, sprites.SHADOW_ROW, x, y
+			if t == "D" then
+				if self.doorIsVertical(col, row) then
+					sprites.drawAt "tiles", tc.doorV, 0, x, y
+				else
+					sprites.drawAt "tiles", tc.doorH, 0, x, y
+				end if
 			end if
 		end for
 	end for

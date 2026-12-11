@@ -36,7 +36,7 @@ same thing for artists. If the two disagree, `sprites.ms` wins.
 | `generators.png` | 96 × 320 | one row per generator: trash pile, gingerbread house, Grinch cave, toy chest, snow pile, toy fort, mutant snow pile, hazard snow pile (spawns Exploding Snow Goons), spider nest (a silk cocoon with eggs bulging out), tangled lights (a knot of Christmas-light wire plugged into an outlet; draw its bulbs unlit, at the spots listed in `sprites.LIGHT_BULBS`, because the game lights them and makes them blink); columns are levels 1, 2, 3 |
 | `items.png` | 128 × 32 | food (cookies & milk), treasure (present), key (candy cane), potion |
 | `shots.png` | 128 × 192 | rows 0–3: one per hero (Warrior, Valkyrie, Wizard, Elf); row 4: Toy Soldier's musket ball; row 5: Snow Goon's snowball. 4 frames of spin animation each |
-| `tiles.png` | 512 × 64 | row 0: floor variants 0–3, door, exit, breakable wall (shown as a cracked ice block), teleporter pad, spiderweb (transparent between its threads: it's drawn over the floor, under the players and monsters, at 1.25× size so it spills a little past its tile, and fades as it's torn); row 1: 16 wall pieces (see below) |
+| `tiles.png` | 288 × 128 | row 0: floor variants 0–3, east-west door, north-south door, exit, teleporter pad, spiderweb (transparent between its threads: it's drawn over the floor, under the players and monsters, at 1.25× size so it spills a little past its tile, and fades as it's torn); row 1: 5 brick wall pieces; row 2: the same 5 pieces in ice, for breakable walls; row 3: floor shadows, columns 1–7 (see below) |
 | `effects.png` | 128 × 128 | row 0: "poof" (hit/death), 4 frames; row 1: magic sparkle, 4 frames; row 2: snow burst (teleporter departure; played backward for an arrival, and drawn at 1.75× scale), 4 frames; row 3: explosion (an Exploding Snow Goon; drawn scaled up to the blast size, 3.5×), 4 frames |
 
 ### Monster levels
@@ -46,12 +46,40 @@ level-3 monster drops to level 2, and its sprite should change to match, so
 each level needs to be recognizably different (color is fine; the stand-ins
 just get darker).
 
-### Wall pieces
+### Walls, shadows and doors
 
-Row 1 of `tiles.png` has 16 wall pieces. Each wall tile uses the piece numbered
-by which of its neighbors are also walls: add **1** for a wall to the north,
-**2** east, **4** south, **8** west. So piece 0 is a lone pillar; piece 15 is
-surrounded by walls; piece 5 (north + south) is the middle of a vertical wall,
-and piece 10 (east + west) is the middle of a horizontal wall.
+The map is drawn with a slight 3-D look, as in Gauntlet: we see it from a
+little south of straight overhead, and the light comes from the lower left.
+
+- **Walls** show their top, their front (south) face where the tile below
+  isn't a wall (the bottom 8 pixels of the tile), and a sliver (3 pixels) of
+  each side where the tile beside them isn't a wall: the left side lit, the
+  right side in shade. Everything stays inside the wall's own tile.
+- **Wall pieces.** The game builds each wall tile out of four 16 × 16
+  quarters. Each quarter is taken from one of five pieces, according to its two
+  neighbors on that side and the diagonal between them. So draw each piece as
+  a whole tile in this situation:
+  0. a lone pillar (no walls around it)
+  1. the middle of a north-south wall (walls north and south only)
+  2. the middle of an east-west wall (walls east and west only)
+  3. walls on all four sides but not on the diagonals: four inside corners,
+     each with a little bit of front face at the bottom corners, where the
+     neighbors' faces meet
+  4. walls all around (just the top)
+
+  The quarters of different pieces get mixed, so the top surface must be
+  identical in all five pieces, and each face must stay within its quarter's
+  own situation (for example, the front face in the bottom quarters depends
+  only on the tile to the south).
+- **Shadows** fall up and to the right, 8 pixels, with the ends cut at 45°.
+  Row 3 holds them as translucent black, one per combination of walls to the
+  west (1), southwest (2) and south (4) of a floor tile; the column is the sum,
+  and column 0 is left empty. They're drawn over every tile that isn't a wall.
+- **Doors** fill their tile for movement, but are drawn as a thin slab across
+  the middle of the tile, over the floor (keep the rest of the cell
+  transparent). An east-west door shows its top and front face; a north-south
+  door shows its top and a sliver of its left side. Each casts its own small
+  shadow up and to the right. The game picks east-west if the door has a wall
+  or another door to the east or west.
 
 The floor variants are scattered in a fixed pattern to break up repetition.

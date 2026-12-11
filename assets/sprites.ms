@@ -41,11 +41,29 @@ ENEMY_WALK_FRAMES = 3    // per monster level; levels 1-3 side by side
 SHOT_FRAMES = 4
 EFFECT_FRAMES = 4
 
-// Tiles sheet: row 0 holds single tiles (TILE_COLS); row 1 holds 16 wall
-// pieces, indexed by which neighbors are also walls:
-// 1 = wall to the north, 2 = east, 4 = south, 8 = west.
-TILE_COLS = {"floor0":0, "floor1":1, "floor2":2, "floor3":3, "door":4, "exit":5, "breakable":6, "teleporter":7, "web":8}
+// Tiles sheet: row 0 holds single tiles (TILE_COLS).  Doors are drawn over
+// the floor, so they're transparent around the door itself.
+TILE_COLS = {"floor0":0, "floor1":1, "floor2":2, "floor3":3, "doorH":4, "doorV":5, "exit":6, "teleporter":7, "web":8}
+
+// Rows 1 (brick walls) and 2 (ice: breakable walls) hold 5 wall pieces each.
+// The game builds every wall tile out of quarters (16x16): each quarter
+// comes from the piece that matches its two neighbors on that side and the
+// diagonal between them.  So each piece only has to look right as a whole
+// tile in its own situation:
+//   0 = lone pillar (no wall neighbors)
+//   1 = middle of a north-south wall
+//   2 = middle of an east-west wall
+//   3 = walls on all four sides, but none on the diagonals (inside corners)
+//   4 = walls all around
 WALL_ROW = 1
+ICE_ROW = 2
+WALL_PIECES = 5
+
+// Row 3: shadows that walls cast on the floor (the light comes from the lower
+// left, so shadows fall up and to the right).  Drawn over any non-wall tile;
+// the column is a mask of which neighbors are walls:
+// 1 = west, 2 = southwest, 4 = south.  Column 0 is never drawn.
+SHADOW_ROW = 3
 
 EFFECT_ROWS = {"poof":0, "magic":1, "snow":2, "boom":3}
 
@@ -68,7 +86,7 @@ sheets.generators = {"file":"sprites/generators.png", "cols":3, "rows":GENERATOR
 sheets.items = {"file":"sprites/items.png", "cols":ITEM_NAMES.len, "rows":1}
 // shots: one row per hero (HERO_NAMES order), SHOT_FRAMES of spin animation
 sheets.shots = {"file":"sprites/shots.png", "cols":SHOT_FRAMES, "rows":HERO_NAMES.len + ENEMY_SHOT_ROWS.len}
-sheets.tiles = {"file":"sprites/tiles.png", "cols":16, "rows":2}
+sheets.tiles = {"file":"sprites/tiles.png", "cols":9, "rows":4}
 sheets.effects = {"file":"sprites/effects.png", "cols":EFFECT_FRAMES, "rows":EFFECT_ROWS.len}
 for sh in sheets.values
 	if not sh.hasIndex("cell") then sh.cell = CELL
@@ -107,6 +125,18 @@ drawAt = function(sheet, col, row, x, y, tint=null)
 	if tint == null then tint = raylib.WHITE
 	c = sheets[sheet].cell
 	raylib.DrawTextureRec tex, [col * c, row * c, c, c], [x, y], tint
+end function
+
+// Draw one quarter of a cell: qx, qy (0 or 1) pick which quarter, and
+// (x, y) is the top-left corner of the whole cell.
+drawQuarter = function(sheet, col, row, qx, qy, x, y, tint=null)
+	tex = textures[sheet]
+	if tex == null then return
+	if tint == null then tint = raylib.WHITE
+	c = sheets[sheet].cell
+	h = c / 2
+	raylib.DrawTextureRec tex, [col * c + qx * h, row * c + qy * h, h, h],
+	  [x + qx * h, y + qy * h], tint
 end function
 
 // Draw one cell centered at (x, y), scaled (used by the HUD).

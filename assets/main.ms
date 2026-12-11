@@ -512,6 +512,12 @@ end function
 render = function
 	raylib.BeginTextureMode canvas
 	raylib.ClearBackground raylib.BLACK
+	// Blend colors as usual, but keep the canvas itself opaque: plain alpha
+	// blending would also blend the canvas's alpha, so anything translucent
+	// (shadows, webs) would leave see-through spots in it.
+	raylib.rlSetBlendFactorsSeparate raylib.RL_SRC_ALPHA, raylib.RL_ONE_MINUS_SRC_ALPHA,
+	  raylib.RL_ONE, raylib.RL_ONE, raylib.RL_FUNC_ADD, raylib.RL_MAX
+	raylib.BeginBlendMode raylib.BLEND_CUSTOM_SEPARATE
 	if game.state == "title" then
 		drawTitle
 	else if game.state == "playing" then
@@ -520,6 +526,7 @@ render = function
 	else
 		drawGameOver
 	end if
+	raylib.EndBlendMode
 	raylib.EndTextureMode
 
 	// scale the 1920x1080 canvas to fit the window, letterboxed

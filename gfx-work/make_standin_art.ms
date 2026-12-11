@@ -843,37 +843,33 @@ for i in range(0, 3)
 		pixel (k * 13 + i * 7) % 30 + 1, (k * 7 + i * 11) % 30 + 1, shade(floorBase, 1.6)
 	end for
 end for
-setCell sprites.TILE_COLS.door, 0
-rect 0, 0, C, C, [110, 66, 30, 255]
-rect 0, 5, C, 3, gold
-rect 0, C - 8, C, 3, gold
-ring 16, 16, 10, [30, 130, 50, 255]
-ring 16, 16, 9, [30, 130, 50, 255]
-ring 16, 16, 8, [30, 130, 50, 255]
-ring 16, 16, 7, [30, 130, 50, 255]
-circle 16, 25, 3, [220, 30, 40, 255]
+// Doors: thin wooden slabs with gold trim, drawn over the floor, each with
+// its own shadow falling up and to the right.
+shadowC = [5, 5, 20, 115]
+wood = [120, 72, 32, 255]
+setCell sprites.TILE_COLS.doorH, 0   // east-west: top and front face show
+rect 0, 7, C, 4, shadowC
+rect 0, 11, C, 7, shade(wood, 1.15)
+rect 0, 11, C, 1, shade(wood, 1.4)
+rect 0, 14, C, 1, gold
+rect 0, 18, C, 4, shade(wood, 0.8)
+for x in [3, 11, 19, 27]
+	rect x, 19, 2, 2, gold   // studs on the front
+end for
+setCell sprites.TILE_COLS.doorV, 0   // north-south: top and left side show
+rect 19, 0, 4, C, shadowC
+rect 12, 0, 2, C, shade(wood, 0.95)
+rect 14, 0, 5, C, shade(wood, 1.15)
+rect 18, 0, 1, C, shade(wood, 0.8)
+rect 16, 0, 1, C, gold
+for y in [3, 11, 19, 27]
+	rect 12, y, 2, 2, gold   // studs on the side
+end for
 setCell sprites.TILE_COLS.exit, 0
 rect 0, 0, C, C, [10, 10, 20, 255]
 ring 16, 16, 13, [200, 220, 255, 255]
 ring 16, 16, 9, [150, 170, 220, 255]
 ring 16, 16, 5, [100, 120, 180, 255]
-
-// breakable wall: a cracked block of packed ice
-ice = [150, 200, 235, 255]
-setCell sprites.TILE_COLS.breakable, 0
-rect 0, 0, C, C, ice
-rect 0, 0, C, 2, shade(ice, 1.25)
-rect 0, 0, 2, C, shade(ice, 1.2)
-rect 0, C - 3, C, 3, shade(ice, 0.6)
-rect C - 2, 0, 2, C, shade(ice, 0.7)
-crack = shade(ice, 0.55)
-line 6, 4, 13, 13, 1, crack
-line 13, 13, 10, 22, 1, crack
-line 13, 13, 24, 17, 1, crack
-line 24, 17, 27, 27, 1, crack
-line 24, 17, 28, 8, 1, crack
-pixel 20, 6, shade(ice, 1.4)
-pixel 7, 25, shade(ice, 1.4)
 
 // spiderweb: drawn over the floor (and whoever's stuck in it), so it's
 // transparent between the threads.  Spokes run to the cell's edges and
@@ -909,9 +905,53 @@ for k in range(0, 2)
 end for
 circle 16, 16, 2, flake
 
-for mask in range(0, 15)
-	setCell mask, sprites.WALL_ROW
-	rect 0, 0, C, C, brick
+// Walls: seen from a little south of straight overhead, so where a wall is
+// open to the south its front face shows (the bottom FACE_H pixels), and
+// where it's open to the east or west a sliver of that side shows.  The
+// light comes from the lower left, so the left side and front are lit and
+// the right side is in shade.
+//
+// The game builds each wall tile from quarters of these pieces, so every
+// quarter must depend only on its own two neighbors and the diagonal: the
+// top face is the same in every piece, and the faces are drawn per quarter.
+FACE_H = 8
+SIDE_W = 3
+
+// [north, east, south, west, diagonals] for each of the sprites.WALL_PIECES
+pieceNeighbors = [[0,0,0,0,0], [1,0,1,0,0], [0,1,0,1,0], [1,1,1,1,0], [1,1,1,1,1]]
+
+drawWallPiece = function(piece, mat)
+	nb = pieceNeighbors[piece]
+	mat.drawTop
+	for y in range(0, C - 1)
+		south = y >= C / 2
+		if south then v = nb[2] else v = nb[0]
+		for x in range(0, C - 1)
+			east = x >= C / 2
+			if east then h = nb[1] else h = nb[3]
+			inFace = south and y >= C - FACE_H
+			c = null
+			if inFace and not v then
+				c = mat.face(x, y)
+			else if not h and east and x >= C - SIDE_W then
+				c = mat.rightSide
+			else if not h and not east and x < SIDE_W then
+				c = mat.leftSide
+			else if inFace and v and h and not nb[4] and (x < SIDE_W or x >= C - SIDE_W) then
+				// inside corner: a bit of front face joins the neighbors' faces
+				c = mat.face(x, y)
+			end if
+			if c then pixel x, y, c
+		end for
+	end for
+	if not nb[0] then mat.drawCap
+end function
+
+brickWall = {}
+brickWall.leftSide = shade(brick, 0.85)
+brickWall.rightSide = shade(brick, 0.4)
+brickWall.drawTop = function
+	rect 0, 0, C, C, shade(brick, 1.1)
 	for y in [7, 15, 23, 31]
 		rect 0, y, C, 1, mortar
 	end for
@@ -921,14 +961,67 @@ for mask in range(0, 15)
 			rect x, y, 1, 7, mortar
 		end for
 	end for
-	if not bitAnd(mask, 1) then   // open to the north: snow cap
-		rect 0, 0, C, 5, snowC
-		circle 7, 5, 2, snowC
-		circle 20, 5, 3, snowC
-	end if
-	if not bitAnd(mask, 2) then rect C - 2, 0, 2, C, shade(brick, 0.6)
-	if not bitAnd(mask, 8) then rect 0, 0, 2, C, shade(brick, 1.3)
-	if not bitAnd(mask, 4) then rect 0, C - 3, C, 3, shade(brick, 0.5)
+end function
+brickWall.face = function(x, y)
+	y -= C - FACE_H
+	if y == 0 then return shade(brick, 1.35)       // lit top edge
+	if y == 4 then return shade(mortar, 0.7)
+	if y < 4 and x % 8 == 0 then return shade(mortar, 0.7)
+	if y > 4 and (x + 4) % 8 == 0 then return shade(mortar, 0.7)
+	return shade(brick, 0.62)
+end function
+brickWall.drawCap = function   // snow on top, along the north edge
+	rect 0, 0, C, 5, snowC
+	circle 7, 5, 2, snowC
+	circle 20, 5, 3, snowC
+end function
+
+// breakable walls: cracked blocks of packed ice
+ice = [150, 200, 235, 255]
+iceWall = {}
+iceWall.leftSide = shade(ice, 0.9)
+iceWall.rightSide = shade(ice, 0.5)
+iceWall.drawTop = function
+	rect 0, 0, C, C, ice
+	crack = shade(ice, 0.55)
+	line 6, 4, 13, 13, 1, crack
+	line 13, 13, 10, 22, 1, crack
+	line 13, 13, 24, 17, 1, crack
+	line 24, 17, 27, 27, 1, crack
+	line 24, 17, 28, 8, 1, crack
+	pixel 20, 6, shade(ice, 1.4)
+	pixel 7, 25, shade(ice, 1.4)
+end function
+iceWall.face = function(x, y)
+	y -= C - FACE_H
+	if y == 0 then return shade(ice, 1.3)
+	if (x * 3 + y * 5) % 11 == 0 then return shade(ice, 0.85)   // frost glints
+	return shade(ice, 0.62)
+end function
+iceWall.drawCap = function
+	rect 0, 0, C, 1, shade(ice, 1.3)
+end function
+
+for piece in range(0, sprites.WALL_PIECES - 1)
+	setCell piece, sprites.WALL_ROW
+	drawWallPiece piece, brickWall
+	setCell piece, sprites.ICE_ROW
+	drawWallPiece piece, iceWall
+end for
+
+// Floor shadows: each wall's shadow is its footprint swept FACE_H pixels up
+// and to the right.  A floor tile is shaded by walls to its west (1),
+// southwest (2), and south (4); the ends of the shadow are cut at 45 degrees.
+for mask in range(1, 7)
+	setCell mask, sprites.SHADOW_ROW
+	for y in range(0, C - 1)
+		for x in range(0, C - 1)
+			inW = bitAnd(mask, 1) and x < FACE_H and y < C - x
+			inSW = bitAnd(mask, 2) and x < FACE_H and y >= C - FACE_H
+			inS = bitAnd(mask, 4) and y >= C - FACE_H and x >= C - y
+			if inW or inSW or inS then pixel x, y, shadowC
+		end for
+	end for
 end for
 saveSheet "tiles"
 

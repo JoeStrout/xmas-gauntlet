@@ -44,7 +44,8 @@ stubGraphics = function
 		end if
 	end for
 	for k in ["InitWindow", "SetConfigFlags", "SetExitKey", "SetTargetFPS",
-	  "ToggleBorderlessWindowed", "ToggleFullscreen", "ClearBackground", "SetTextureFilter"]
+	  "ToggleBorderlessWindowed", "ToggleFullscreen", "ClearBackground", "SetTextureFilter",
+	  "rlSetBlendFactorsSeparate"]
 		raylib[k] = @stub
 	end for
 
