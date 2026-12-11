@@ -5,6 +5,7 @@
 //
 // Run from the project folder:
 //     ./raylib-miniscript tools/headless_test.ms [frames] [seed] [--visual DIR]
+//       (main.ms's own --level N and --theme NAME work here too)
 //
 // With --visual, the game opens a real window and draws normally (input is
 // still scripted), and saves the canvas as PNGs into DIR at SHOT_FRAMES.
@@ -22,6 +23,8 @@ while i < args.len
 		VISUAL = true
 		if i + 1 < args.len then SHOT_DIR = args[i + 1]
 		i += 1
+	else if args[i] == "--level" or args[i] == "--theme" then
+		i += 1   // (main.ms reads these itself)
 	else
 		positional.push args[i]
 	end if
@@ -647,6 +650,81 @@ webTest = function(g)
 	end for
 end function
 
+// Traps: a hero walks onto a trap plate; the trap's walls vanish and its
+// plates go away, so stepping there again does nothing.
+trapTest = function(g)
+	T = config.TILE
+	lv = g.level
+	hero = null
+	for p in g.players
+		if p.state == "alive" and hero == null then hero = p
+	end for
+	if hero == null then return
+	asideStates = {}
+	for q in g.players
+		if q != hero then
+			asideStates[q.heroIndex] = q.state
+			q.state = "exited"
+		end if
+	end for
+	saveControls = hero.controls
+	ctl = {"stick":[0, 0], "fireDown":false, "firePressed":false, "magicPressed":false}
+	hero.controls = ctl
+	// a clear spot with clear floor to its right (for the plate), and any
+	// two plain walls (to be the trap's walls)
+	spot = null
+	for radius in range(0, 6)
+		for dr in range(-radius, radius)
+			for dc in range(-radius, radius)
+				if spot then break
+				c = floor(hero.x / T) + dc
+				r = floor(hero.y / T) + dr
+				x = (c + 0.5) * T
+				y = (r + 0.5) * T
+				if lv.tile(c, r) == "." and lv.tile(c + 1, r) == "." and g.spotIsFree(x, y) and g.spotIsFree(x + T, y) and g.inView(x + T, y, -T) then spot = [c, r]
+			end for
+		end for
+	end for
+	walls = []
+	for r in range(1, lv.rows - 2)
+		for c in range(1, lv.cols - 2)
+			if walls.len < 2 and lv.tile(c, r) == "#" then walls.push [c, r]
+		end for
+	end for
+	if spot == null or walls.len < 2 then
+		print "  trap test: no room"
+	else
+		col = spot[0] + 1
+		row = spot[1]
+		hero.releaseCells
+		hero.place (spot[0] + 0.5) * T, (row + 0.5) * T
+		lv.trapPlates[col + "," + row] = "test"
+		lv.trapPlates["0,0"] = "test"      // a second plate for the same trap
+		lv.trapWalls.test = walls
+		effectsBefore = g.effects.len
+		ctl.stick = [1, 0]
+		for i in range(1, 120)
+			hero.update 1/60
+			if lv.tile(walls[0][0], walls[0][1]) != "#" then break
+		end for
+		ctl.stick = [0, 0]
+		opened = lv.tile(walls[0][0], walls[0][1]) == "." and lv.tile(walls[1][0], walls[1][1]) == "."
+		print "  trap test: " + hero.hero.name + " stepped on a plate after " + i + " frames; walls opened: " + opened + "; plates left: " + lv.trapPlates.len + "; poofs: " + (g.effects.len - effectsBefore)
+		if not opened then fail 6485, "trap didn't open its walls"
+		if lv.trapPlates.hasIndex("0,0") or lv.trapPlates.hasIndex(col + "," + row) then fail 6485, "trap plates remain after it was sprung"
+		if lv.trapWalls.hasIndex("test") then fail 6485, "sprung trap still has walls"
+		if g.effects.len - effectsBefore < 2 then fail 6485, "trap walls vanished without a poof"
+		// put the walls back (nobody has moved since)
+		for w in walls
+			lv.setTile w[0], w[1], "#"
+		end for
+	end if
+	hero.controls = saveControls
+	for q in g.players
+		if asideStates.hasIndex(q.heroIndex) then q.state = asideStates[q.heroIndex]
+	end for
+end function
+
 // Monster melee: the hero stands so their box pokes 10 px into the next
 // cell, and a nutcracker comes at them from beyond it.  The cell the hero's
 // box pokes into is closed to the monster, so the grid holds it ~22 px
@@ -991,6 +1069,7 @@ globals.testDriver = function(frame)
 	if frame == 6460 and g.state == "playing" then goonTest g
 	if frame == 6470 and g.state == "playing" then webTest g
 	if frame == 6480 and g.state == "playing" then burstTest g
+	if frame == 6485 and g.state == "playing" then trapTest g
 	if frame == 6490 and g.state == "playing" then meleeTest g
 	if frame == 6500 and g.state == "playing" then stressTest g
 	if frame == 900 and g.players then

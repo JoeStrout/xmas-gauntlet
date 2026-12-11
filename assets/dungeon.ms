@@ -7,6 +7,9 @@
 //   X  exit to the next level
 //   @  where the players start (they're placed on free tiles around it)
 //   0-9  teleporter pads (see below)
+//   ^  trap: a pressure plate that makes every = wall vanish when a player
+//      steps on it (more trap groups: see ;trap below)
+//   =  trap wall: looks and acts like a wall until its trap is sprung
 // Every other character is looked up in the legend (defaultLegend below,
 // plus any ";define" lines in the file) to find what to spawn there.
 //
@@ -14,9 +17,14 @@
 //   ;name: Santa's Workshop
 //   ;music: jngbell1             (a song in assets/bgm, or a track in assets/music)
 //   ;music: deck 0.9             (a bgm song can have a tempo: 0.9 = 10% slower)
+//   ;theme: workshop             (the look: one of sprites.THEME_NAMES)
 //   ;define t = TrashPile 3      (char = kind level)
 //   ;define & = Treasure 1 hidden   (a breakable wall with this hidden inside;
 //                                   revealed when the wall is shot down)
+//   ;trap ! opens ~              (another trap group: a player stepping on any
+//                                 ! makes every ~ wall vanish; ^ opens = is
+//                                 built in.  A trap works once, and all of its
+//                                 plates disappear when it's sprung.)
 //
 // Teleporter links go above the map too (the ";" is optional):
 //   3 -> 7     pad 3 sends you to pad 7 (one way)
@@ -58,6 +66,9 @@ GENERATOR_KINDS = {"TrashPile":1, "GingerbreadHouse":1, "GrinchCave":1, "ToyChes
 
 Level = {}
 Level.name = ""
+Level.trapPlates = null  // "col,row" -> trap (its plate character), for unsprung plates
+Level.trapWalls = null   // trap (plate character) -> list of [col, row] walls it opens
+Level.theme = sprites.DEFAULT_THEME
 Level.music = ""      // background music (see audio.playMusic); "" for the default
 Level.cols = 0
 Level.rows = 0
@@ -114,6 +125,24 @@ parseLink = function(line, links)
 	return true
 end function
 
+// Parse ";trap P opens W" into traps (plate character -> wall character).
+parseTrap = function(line, traps, path)
+	parts = strip(line[5:]).split(" ")
+	words = []
+	for w in parts
+		if w then words.push w
+	end for
+	if words.len != 3 or words[1] != "opens" or words[0].len != 1 or words[2].len != 1 then
+		print "Bad trap line in " + path + ": " + line + " (should be like ;trap ! opens ~)"
+		return
+	end if
+	if "#.DX%@ ".indexOf(words[0]) != null or "#.DX%@ ".indexOf(words[2]) != null or isPad(words[0]) or isPad(words[2]) then
+		print "Bad trap line in " + path + ": " + line + " (those characters are taken)"
+		return
+	end if
+	traps[words[0]] = words[2]
+end function
+
 isPad = function(t)
 	return t >= "0" and t <= "9" and t.len == 1
 end function
@@ -131,8 +160,11 @@ load = function(path)
 	lv.links = {}
 	lv.webs = {}
 	lv.webFlash = {}
+	lv.trapPlates = {}
+	lv.trapWalls = {}
 	starts = []
 	legend = defaultLegend + {}
+	traps = {"^": "="}   // plate character -> trap-wall character
 	mapLines = []
 	for line in lines
 		if line and line[-1] == char(13) then line = line[:-1]
@@ -140,7 +172,16 @@ load = function(path)
 		if line and line[0] == ";" then
 			if line.indexOf(";name:") == 0 then lv.name = strip(line[6:])
 			if line.indexOf(";music:") == 0 then lv.music = strip(line[7:])
+			if line.indexOf(";theme:") == 0 then
+				th = strip(line[7:])
+				if sprites.THEME_NAMES.indexOf(th) == null then
+					print "Unknown theme '" + th + "' in " + path + " (themes: " + sprites.THEME_NAMES.join(", ") + ")"
+				else
+					lv.theme = th
+				end if
+			end if
 			if line.indexOf(";define") == 0 then parseDefine line, legend
+			if line.indexOf(";trap") == 0 then parseTrap line, traps, path
 			continue
 		end if
 		mapLines.push line
@@ -148,6 +189,11 @@ load = function(path)
 	while mapLines and strip(mapLines[-1]) == ""
 		mapLines.pop
 	end while
+	trapWallChars = {}   // trap-wall character -> its plate character
+	for plate in traps.indexes
+		trapWallChars[traps[plate]] = plate
+		lv.trapWalls[plate] = []
+	end for
 	lv.rows = mapLines.len
 	for line in mapLines
 		if line.len > lv.cols then lv.cols = line.len
@@ -168,6 +214,12 @@ load = function(path)
 				if not lv.pads.hasIndex(c) then lv.pads[c] = [col, row]
 			else if c == " " then
 				c = "."
+			else if traps.hasIndex(c) then
+				lv.trapPlates[col + "," + row] = c
+				c = "."
+			else if trapWallChars.hasIndex(c) then
+				lv.trapWalls[trapWallChars[c]].push [col, row]
+				c = "#"
 			else if "#.DX%".indexOf(c) == null then
 				def = mapGet(legend, c)
 				if def == null then
@@ -193,6 +245,13 @@ load = function(path)
 		print "No @ start in " + path
 		lv.starts.push [1.5 * T, 1.5 * T]
 	end if
+	for plate in traps.indexes
+		hasPlate = lv.trapPlates.values.indexOf(plate) != null
+		hasWalls = lv.trapWalls[plate].len > 0
+		if hasPlate and not hasWalls then print "Trap " + plate + " has no " + traps[plate] + " walls to open in " + path
+		if hasWalls and not hasPlate then print "Trap walls " + traps[plate] + " have no " + plate + " plate to open them in " + path
+		if not hasWalls then lv.trapWalls.remove plate
+	end for
 	for a in lv.links.indexes
 		if not lv.pads.hasIndex(a) then print "Teleporter link from " + a + ", but there's no pad " + a + " in " + path
 		b = lv.links[a]
@@ -315,6 +374,28 @@ Level.replaceAll = function(fromTile, toTile)
 	return count
 end function
 
+// The trap (its plate character) whose plate is at (col, row), or null.
+Level.trapAt = function(col, row)
+	return mapGet(self.trapPlates, col + "," + row)
+end function
+
+// Spring a trap: its walls vanish (any still standing), and all of its
+// plates go away.  Returns the list of [col, row] walls that vanished.
+Level.springTrap = function(plate)
+	for k in self.trapPlates.indexes
+		if self.trapPlates[k] == plate then self.trapPlates.remove k
+	end for
+	opened = []
+	for w in mapGet(self.trapWalls, plate, [])
+		if self.tile(w[0], w[1]) == "#" then
+			self.setTile w[0], w[1], "."
+			opened.push w
+		end if
+	end for
+	if self.trapWalls.hasIndex(plate) then self.trapWalls.remove plate
+	return opened
+end function
+
 // A shot hit the breakable wall at (col, row).  Returns true if that
 // knocked it down (it's then floor, or a generator tile if one was hidden
 // inside; the caller should spawn anything in self.hidden there).
@@ -363,6 +444,7 @@ Level.drawWebs = function(camX, camY, viewW, viewH)
 	if not self.webs then return
 	scale = 1.25
 	now = raylib.GetTime
+	sheet = self.sheet
 	for k in self.webs.indexes
 		col = k % 10000
 		row = floor(k / 10000)
@@ -372,7 +454,7 @@ Level.drawWebs = function(camX, camY, viewW, viewH)
 		a = 120 + 135 * self.webs[k] / config.WEB_HP
 		tint = [255, 255, 255, a]
 		if mapGet(self.webFlash, k, 0) > now then tint = [255, 255, 160, 255]
-		sprites.drawScaled "tiles", sprites.TILE_COLS.web, 0, x, y, scale, tint
+		sprites.drawScaled sheet, sprites.TILE_COLS.web, 0, x, y, scale, tint
 	end for
 end function
 
@@ -396,14 +478,15 @@ end function
 
 // Draw a wall tile (brick or ice) out of four quarter pieces.
 Level.drawWall = function(col, row, x, y, sheetRow, tint=null)
+	sheet = self.sheet
 	n = self.isWallish(col, row - 1)
 	e = self.isWallish(col + 1, row)
 	s = self.isWallish(col, row + 1)
 	w = self.isWallish(col - 1, row)
-	sprites.drawQuarter "tiles", quarterPiece(n, w, self.isWallish(col - 1, row - 1)), sheetRow, 0, 0, x, y, tint
-	sprites.drawQuarter "tiles", quarterPiece(n, e, self.isWallish(col + 1, row - 1)), sheetRow, 1, 0, x, y, tint
-	sprites.drawQuarter "tiles", quarterPiece(s, w, self.isWallish(col - 1, row + 1)), sheetRow, 0, 1, x, y, tint
-	sprites.drawQuarter "tiles", quarterPiece(s, e, self.isWallish(col + 1, row + 1)), sheetRow, 1, 1, x, y, tint
+	sprites.drawQuarter sheet, quarterPiece(n, w, self.isWallish(col - 1, row - 1)), sheetRow, 0, 0, x, y, tint
+	sprites.drawQuarter sheet, quarterPiece(n, e, self.isWallish(col + 1, row - 1)), sheetRow, 1, 0, x, y, tint
+	sprites.drawQuarter sheet, quarterPiece(s, w, self.isWallish(col - 1, row + 1)), sheetRow, 0, 1, x, y, tint
+	sprites.drawQuarter sheet, quarterPiece(s, e, self.isWallish(col + 1, row + 1)), sheetRow, 1, 1, x, y, tint
 end function
 
 // The shadow that walls cast on a non-wall tile (see sprites.SHADOW_ROW).
@@ -423,12 +506,19 @@ Level.doorIsVertical = function(col, row)
 	return ends.hasIndex(self.tile(col, row - 1)) or ends.hasIndex(self.tile(col, row + 1))
 end function
 
+// The tile sheet for this level's theme (config.THEME, if set, overrides it).
+Level.sheet = function
+	if config.THEME then return sprites.tileSheet(config.THEME)
+	return sprites.tileSheet(self.theme)
+end function
+
 Level.draw = function(camX, camY, viewW, viewH)
 	c0 = floor(camX / T)
 	c1 = floor((camX + viewW) / T)
 	r0 = floor(camY / T)
 	r1 = floor((camY + viewH) / T)
 	tc = sprites.TILE_COLS
+	sheet = self.sheet
 	now = raylib.GetTime
 	for row in range(r0, r1)
 		y = row * T
@@ -442,24 +532,25 @@ Level.draw = function(camX, camY, viewW, viewH)
 				flash = mapGet(self.wallFlash, col + "," + row, 0) > now
 				tint = null
 				if flash then tint = [255, 255, 160, 255]
-				self.drawWall col, row, x, y, sprites.ICE_ROW, tint
+				self.drawWall col, row, x, y, sprites.BREAKABLE_ROW, tint
 				if flash then raylib.DrawRectangle x, y, T, T, [255, 255, 255, 140]
 				continue
 			end if
 			if t == "X" then
-				sprites.drawAt "tiles", tc.exit, 0, x, y
+				sprites.drawAt sheet, tc.exit, 0, x, y
 			else if isPad(t) then
-				sprites.drawAt "tiles", tc.teleporter, 0, x, y
+				sprites.drawAt sheet, tc.teleporter, 0, x, y
 			else
-				sprites.drawAt "tiles", (col * 7 + row * 13) % 4, 0, x, y
+				sprites.drawAt sheet, (col * 7 + row * 13) % 4, 0, x, y
 			end if
 			m = self.shadowMask(col, row)
-			if m then sprites.drawAt "tiles", m, sprites.SHADOW_ROW, x, y
+			if m then sprites.drawAt sheet, m, sprites.SHADOW_ROW, x, y
+			if self.trapPlates.hasIndex(col + "," + row) then sprites.drawAt sheet, tc.trap, 0, x, y
 			if t == "D" then
 				if self.doorIsVertical(col, row) then
-					sprites.drawAt "tiles", tc.doorV, 0, x, y
+					sprites.drawAt sheet, tc.doorV, 0, x, y
 				else
-					sprites.drawAt "tiles", tc.doorH, 0, x, y
+					sprites.drawAt sheet, tc.doorH, 0, x, y
 				end if
 			end if
 		end for

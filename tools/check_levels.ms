@@ -5,8 +5,9 @@
 // For each level, it tries every order in which the team could open doors
 // (a key opens one whole connected door), and looks for a "dead end": a set
 // of opened doors that leaves no exit reachable and no keys left to spend.
-// Generators count as passable, since they can be destroyed, and teleporter
-// pads lead to their destinations.
+// Generators count as passable, since they can be destroyed, teleporter
+// pads lead to their destinations, and reaching a trap plate opens its
+// trap's walls.
 //
 // Run from the project folder (no window needed):
 //     ./raylib-miniscript tools/check_levels.ms [levelNumber]
@@ -14,6 +15,7 @@
 env.MS_IMPORT_PATH = env.MS_IMPORT_PATH + ":" + file.child(file.curdir, "assets")
 import "util"
 import "config"
+import "sprites"   // (dungeon needs it)
 import "dungeon"
 
 T = config.TILE
@@ -44,20 +46,45 @@ findDoorGroups = function(lv)
 	return {"groupAt": groupAt, "where": where}
 end function
 
-// Flood-fill from the start with the given doors open.  Returns
+// Flood-fill from the start with the given doors open (and any traps that
+// can be reached sprung).  Returns
 // {"exit": true/false, "keys": keys reachable, "doors": closed door groups
 // touching the reachable area (as a map index -> 1)}
 explore = function(lv, info, keyCells, opened)
+	// spring every trap whose plate can be reached, until nothing changes
+	sprung = {}
+	while true
+		r = exploreOnce(lv, info, keyCells, opened, sprung)
+		more = false
+		for plate in r.plates.indexes
+			if not sprung.hasIndex(plate) then
+				sprung[plate] = 1
+				more = true
+			end if
+		end for
+		if not more then return r
+	end while
+end function
+
+// One flood fill, with the given doors open and traps sprung.  The result
+// also has "plates": trap plates reached (as a map plate -> 1).
+exploreOnce = function(lv, info, keyCells, opened, sprung)
+	trapWallAt = {}
+	for plate in sprung.indexes
+		for w in mapGet(lv.trapWalls, plate, [])
+			trapWallAt[w[0] + "," + w[1]] = 1
+		end for
+	end for
 	s = lv.starts[0]
 	stack = [[floor(s[0] / T), floor(s[1] / T)]]
 	seen = {}
-	result = {"exit": false, "keys": 0, "doors": {}}
+	result = {"exit": false, "keys": 0, "doors": {}, "plates": {}}
 	while stack
 		p = stack.pop
 		k = p[0] + "," + p[1]
 		if seen.hasIndex(k) then continue
 		t = lv.tile(p[0], p[1])
-		if t == "#" then continue
+		if t == "#" and not trapWallAt.hasIndex(k) then continue
 		if t == "D" then
 			g = info.groupAt[k]
 			if not opened.hasIndex(g) then
@@ -72,6 +99,8 @@ explore = function(lv, info, keyCells, opened)
 			if dest then stack.push dest
 		end if
 		if keyCells.hasIndex(k) then result.keys += 1
+		plate = lv.trapAt(p[0], p[1])
+		if plate then result.plates[plate] = 1
 		stack.push [p[0] + 1, p[1]]
 		stack.push [p[0] - 1, p[1]]
 		stack.push [p[0], p[1] + 1]

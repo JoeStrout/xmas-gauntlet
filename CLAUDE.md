@@ -8,10 +8,14 @@ MiniScript 2 for raylib-miniscript. Design notes: `notes/gd-notes.md`.
 From this folder:
 
 - `./raylib-miniscript`: run the game (it loads `assets/main.ms`)
+- `./raylib-miniscript assets/main.ms --level N --theme NAME`: the game, starting on level N and/or drawing every level in one tile-set theme (either option alone is fine; the headless test accepts them too)
 - `./raylib-miniscript tools/headless_test.ms [frames] [seed]`: run game logic with no window, using stubbed drawing and scripted/random input. Run this after code changes.
 - `./raylib-miniscript tools/headless_test.ms 1600 1 --visual DIR`: the same scripted input, but with a real window, saving 1920×1080 screenshots to DIR (use the scratchpad). Use this to check rendering.
 - `./raylib-miniscript tools/check_levels.ms [level]`: check that no level can trap the players, whatever doors they spend their keys on. Run this after editing a level.
-- `./raylib-miniscript gfx-work/make_standin_art.ms`: regenerate stand-in sprite sheets (no window needed)
+- `./raylib-miniscript gfx-work/make_standin_art.ms`: regenerate stand-in sprite sheets for characters, items, shots and effects (no window needed)
+- `./raylib-miniscript gfx-work/tiles/THEME.ms`: regenerate one theme's tile sheet, `assets/sprites/tiles_THEME.png` (themes: `sprites.THEME_NAMES`; shared code in `gfx-work/tilekit.ms`)
+- `./raylib-miniscript gfx-work/preview_tiles.ms THEME OUT.png` (or `all OUTDIR`): draw a test map in a theme's tiles, with some characters for scale (use the scratchpad)
+- `./raylib-miniscript gfx-work/zoom_image.ms IN.png OUT.png [SCALE] [X Y W H]`: save an enlarged (and optionally cropped) copy of an image, for a close look at a sheet (no window needed)
 - `./raylib-miniscript tools/make_standin_sounds.ms`: regenerate stand-in sound effects
 - `./raylib-miniscript assets/bgm.ms`: chiptune jukebox for the MIDI songs in `assets/bgm` (`--info` prints song stats with no window; `--wav NAME OUT.wav [SECONDS]` renders a song to a file)
 
@@ -27,7 +31,7 @@ its API is in `../raylib-miniscript/API_DOC.md`.
 - `input.ms`: per-hero controls (gamepad plus optional keyboard)
 - `audio.ms`: sound effects, voice lines with captions, music
 - `bgm.ms`: background music synthesized live from MIDI files (`bgm.play name`, then `bgm.update` every frame); runs on its own as a jukebox
-- `dungeon.ms`: level file parsing, tile queries, tile drawing
+- `dungeon.ms`: level file parsing, tile queries, tile drawing (each level's `;theme:` picks its tile sheet)
 - `actors.ms`: players, enemies, generators, shots, items, effects. Collision uses a Gauntlet-style occupancy grid (`Actor.blockerAt`, `claimCells`, `tryMove`): always move actors with `tryMove` or `place`, and call `releaseCells` when one leaves play, or the grid goes stale. The headless test checks the grid's invariants.
 - `hud.ms`: status panel and on-screen messages
 - `levels/levelNN.txt`: ASCII maps

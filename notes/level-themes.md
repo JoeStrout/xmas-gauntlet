@@ -2,20 +2,22 @@
 
 The game follows a loose narrative arc: starting in a snowy Christmas village, travelling through increasingly fantastical environments, and culminating at the North Pole. Each level has a distinctive palette, architectural style, and gameplay emphasis.
 
-| # | Level theme | Background music | Environmental graphics | Featured monsters | Special features |
+| # | Level theme (`;theme:` name) | Background music | Environmental graphics | Featured monsters | Special features |
 |---:|---|---|---|---|---|
-| 1 | **Christmas Village** | Jingle Bells | Cobblestones, brick cottages, wreaths, snowy rooftops | Bugs, Gremlins | Introductory level; straightforward rooms and corridors |
-| 2 | **Candy Cane Lane** | Deck the Halls | Peppermint walls, gumdrops, candy-striped floors | Gingerbread Men, Gremlins | Twisting maze with plentiful food |
-| 3 | **The Enchanted Forest** | O Tannenbaum | Snow-covered evergreens, decorated trees, woodland paths | Christmas Spiders, Grinches | Ambushes, narrow winding passages |
-| 4 | **Snowman Uprising** | Frosty the Snowman | Snowbanks, frozen ponds, scattered carrots and hats | All Snow Goon variants | Large open areas with scattered generators |
-| 5 | **Santa's Workshop** | Up on the Housetop | Wooden floors, workbenches, toys, colorful machinery | Nutcrackers, Gremlins | Numerous trap-triggered doors |
-| 6 | **The Gingerbread Kingdom** | Dance of the Sugar Plum Fairy | Cookie walls, frosting, chocolate tiles | Gingerbread Men, Nutcrackers | Large swarms of weak enemies |
-| 7 | **The Ice Caverns** | Carol of the Bells | Blue crystals, translucent ice, dark frozen floors | Snow Goons, Christmas Spiders | Extensive destructible walls and hidden treasures |
-| 8 | **The Grinch's Lair** | You're a Mean One, Mr. Grinch | Rocky green caverns, stolen decorations, overflowing trash | Grinches, Bugs | Heavily guarded treasure vaults |
-| 9 | **The Haunted Christmas Attic** | God Rest Ye Merry, Gentlemen | Dusty floorboards, cobwebs, old ornaments, abandoned toys | Christmas Spiders, Nutcrackers, Bugs | Dark, claustrophobic rooms; frequent ambushes |
-| 10 | **The Christmas Express** | Sleigh Ride | Railway platforms, tracks, ornate train carriages | Gremlins, Gingerbread Men, Exploding Snow Goons | Long linear sections with dangerous bottlenecks |
-| 11 | **The Aurora Labyrinth** | Silent Night | Purple and turquoise ice, glowing stars, magical runes | Mutant Snow Goons, Grinches, Gremlins | Extensive teleporter networks; surreal layout |
-| 12 | **The North Pole Citadel** | Joy to the World | Red velvet, gold trim, marble, enormous Christmas trees | All monster types | Grand finale combining all previous mechanics |
+| 1 | **Christmas Village** (`village`) | Jingle Bells | Cobblestones, brick cottages, wreaths, snowy rooftops | Bugs, Gremlins | Introductory level; straightforward rooms and corridors |
+| 2 | **Candy Cane Lane** (`candyLane`) | Deck the Halls | Peppermint walls, gumdrops, candy-striped floors | Gingerbread Men, Gremlins | Twisting maze with plentiful food |
+| 3 | **The Enchanted Forest** (`forest`) | O Tannenbaum | Snow-covered evergreens, decorated trees, woodland paths | Christmas Spiders, Grinches | Ambushes, narrow winding passages |
+| 4 | **Snowman Uprising** (`snowmen`) | Frosty the Snowman | Snowbanks, frozen ponds, scattered carrots and hats | All Snow Goon variants | Large open areas with scattered generators |
+| 5 | **Santa's Workshop** (`workshop`) | Up on the Housetop | Wooden floors, workbenches, toys, colorful machinery | Nutcrackers, Gremlins | Numerous trap-triggered doors |
+| 6 | **The Gingerbread Kingdom** (`gingerbread`) | Dance of the Sugar Plum Fairy | Cookie walls, frosting, chocolate tiles | Gingerbread Men, Nutcrackers | Large swarms of weak enemies |
+| 7 | **The Ice Caverns** (`iceCaves`) | Carol of the Bells | Blue crystals, translucent ice, dark frozen floors | Snow Goons, Christmas Spiders | Extensive destructible walls and hidden treasures |
+| 8 | **The Grinch's Lair** (`grinchLair`) | You're a Mean One, Mr. Grinch | Rocky green caverns, stolen decorations, overflowing trash | Grinches, Bugs | Heavily guarded treasure vaults |
+| 9 | **The Haunted Christmas Attic** (`attic`) | God Rest Ye Merry, Gentlemen | Dusty floorboards, cobwebs, old ornaments, abandoned toys | Christmas Spiders, Nutcrackers, Bugs | Dark, claustrophobic rooms; frequent ambushes |
+| 10 | **The Christmas Express** (`express`) | Sleigh Ride | Railway platforms, tracks, ornate train carriages | Gremlins, Gingerbread Men, Exploding Snow Goons | Long linear sections with dangerous bottlenecks |
+| 11 | **The Aurora Labyrinth** (`aurora`) | Silent Night | Purple and turquoise ice, glowing stars, magical runes | Mutant Snow Goons, Grinches, Gremlins | Extensive teleporter networks; surreal layout |
+| 12 | **The North Pole Citadel** (`northPole`) | Joy to the World | Red velvet, gold trim, marble, enormous Christmas trees | All monster types | Grand finale combining all previous mechanics |
+
+Each theme has its own tile set (`assets/sprites/tiles_NAME.png`, drawn by `gfx-work/tiles/NAME.ms`). A level picks one with a `;theme: NAME` line; levels can use any theme, in any order.
 
 ## Overarching design suggestions
 

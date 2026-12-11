@@ -34,7 +34,9 @@ TREASURE_POINTS = 100   // points for picking up a present
 MAX_ENEMIES = 200       // generators stop spawning at this many enemies
 ACTIVE_MARGIN = 64      // things this far (world units) outside the view still act
 
-FIRST_LEVEL = 1
+FIRST_LEVEL = 1                 // (or start elsewhere: main.ms --level N)
+THEME = null                    // a theme name here (or main.ms --theme NAME)
+                                // overrides every level's own ;theme
 // Magic (potions), by power 1-4 (Warrior 1, Valkyrie 2, Elf 3, Wizard 4):
 // how many levels every monster and generator on screen loses.  Monsters
 // and generators are level 1-3, so 3 destroys anything.

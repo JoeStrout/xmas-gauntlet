@@ -1,5 +1,6 @@
 ;name: The Grinch's Lair
 ;music: tannenbaum
+;theme: grinchLair
 ;define t = TrashPile 3
 ;define h = GingerbreadHouse 3
 ;define c = GrinchCave 2

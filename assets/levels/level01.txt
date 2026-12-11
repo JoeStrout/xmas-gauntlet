@@ -1,5 +1,6 @@
 ;name: Santa's Workshop
 ;music: jngbell1
+;theme: workshop
 ;define t = TrashPile 2
 ################################
 #@........#.........#..........#

@@ -2,6 +2,10 @@
 // Main program: window setup, game state, and the main loop.
 //
 // Run from the project folder with:  ./raylib-miniscript
+// For testing, options can follow the script's path:
+//   ./raylib-miniscript assets/main.ms --level 5 --theme forest
+//   --level N      start the game on level N
+//   --theme NAME   draw every level in this theme (see sprites.THEME_NAMES)
 
 import "util"
 import "config"
@@ -13,6 +17,29 @@ import "actors"
 import "hud"
 
 ASSETS = env.MS_SCRIPT_DIR
+
+// Command-line options (unknown arguments are ignored: the test harness
+// has its own)
+parseOptions = function
+	args = shellArgs
+	for i in range(0, args.len - 2, 1)
+		if args[i] == "--level" then
+			n = args[i + 1].val
+			if n >= 1 and file.exists(levelPath(n)) then
+				config.FIRST_LEVEL = n
+			else
+				print "--level: there's no " + levelPath(n)
+			end if
+		else if args[i] == "--theme" then
+			th = args[i + 1]
+			if sprites.THEME_NAMES.indexOf(th) == null then
+				print "--theme: unknown theme '" + th + "' (themes: " + sprites.THEME_NAMES.join(", ") + ")"
+			else
+				config.THEME = th
+			end if
+		end if
+	end for
+end function
 // (the test harness supplies its own HIGH_SCORE_FILE, to keep test scores out)
 if not globals.hasIndex("HIGH_SCORE_FILE") then HIGH_SCORE_FILE = file.child(ASSETS, "highscores.txt")
 
@@ -583,6 +610,7 @@ runGame = function
 	audio.stopMusic
 end function
 
+parseOptions
 runGame
 exit
 

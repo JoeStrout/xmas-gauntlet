@@ -3,7 +3,9 @@
 // audio.SFX_NAMES.  Replace any of them with real sounds any time.
 //
 // Run from the project folder (no window needed):
-//     ./raylib-miniscript tools/make_standin_sounds.ms
+//     ./raylib-miniscript tools/make_standin_sounds.ms [NAME ...]
+// With names, only those sounds are written (so real sounds you've put in
+// place of other stand-ins are left alone).
 
 RATE = 22050
 
@@ -25,7 +27,10 @@ synth = function(duration, f, volume=0.6)
 	return samples
 end function
 
+ONLY = shellArgs[1:]
+
 save = function(name, samples)
+	if ONLY and ONLY.indexOf(name) == null then return
 	wave = raylib.CreateWave(samples.len, RATE, 8, 1, samples)
 	path = "assets/sfx/" + name + ".wav"
 	if raylib.ExportWave(wave, path) then print "Wrote " + path else print "FAILED: " + path
@@ -137,6 +142,9 @@ save "webHit", synth(0.07, function(t, u); return noise * 0.5 + saw(t * 600) * 0
 s15 = Sweep.make(1200, 300, @saw)
 save "webBreak", synth(0.3, function(t, u); return noise * (1 - u) * 0.6 + s15.sample(u) * 0.3; end function, 0.5)
 save "spark", synth(0.25, function(t, u); return noise * (0.5 + 0.5 * square(t * 55)) * (rnd < 0.6); end function, 0.5)
+// trap: a heavy clunk, then stone grinding away
+s16 = Sweep.make(90, 40, @saw)
+save "trap", synth(0.7, function(t, u); return (u < 0.08) * square(t * 60) * 0.8 + s16.sample(u) * 0.35 * (u >= 0.08) + noise * 0.35 * (u >= 0.08) * (0.6 + 0.4 * sin(t * 2 * pi * 13)); end function, 0.6)
 save "exit", notes([[392, 0.08], [523, 0.08], [659, 0.08], [784, 0.08], [1047, 0.3]], @square)
 save "join", notes([[1568, 0.1], [1568, 0.1], [1568, 0.25]], @tri)
 save "continue", notes([[523, 0.1], [784, 0.2]], @square)

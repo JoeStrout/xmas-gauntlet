@@ -41,11 +41,17 @@ ENEMY_WALK_FRAMES = 3    // per monster level; levels 1-3 side by side
 SHOT_FRAMES = 4
 EFFECT_FRAMES = 4
 
-// Tiles sheet: row 0 holds single tiles (TILE_COLS).  Doors are drawn over
-// the floor, so they're transparent around the door itself.
-TILE_COLS = {"floor0":0, "floor1":1, "floor2":2, "floor3":3, "doorH":4, "doorV":5, "exit":6, "teleporter":7, "web":8}
+// Tile sheets: each level theme has its own, sprites/tiles_<theme>.png, all
+// with the same layout.  Theme names are used in level files (";theme:").
+THEME_NAMES = ["village", "candyLane", "forest", "snowmen", "workshop", "gingerbread",
+  "iceCaves", "grinchLair", "attic", "express", "aurora", "northPole"]
+DEFAULT_THEME = "village"
 
-// Rows 1 (brick walls) and 2 (ice: breakable walls) hold 5 wall pieces each.
+// Row 0 holds single tiles (TILE_COLS).  Doors and the trap plate are
+// drawn over the floor, so they're transparent around the door or plate.
+TILE_COLS = {"floor0":0, "floor1":1, "floor2":2, "floor3":3, "doorH":4, "doorV":5, "exit":6, "teleporter":7, "web":8, "trap":9}
+
+// Rows 1 (walls) and 2 (breakable walls) hold 5 wall pieces each.
 // The game builds every wall tile out of quarters (16x16): each quarter
 // comes from the piece that matches its two neighbors on that side and the
 // diagonal between them.  So each piece only has to look right as a whole
@@ -56,7 +62,7 @@ TILE_COLS = {"floor0":0, "floor1":1, "floor2":2, "floor3":3, "doorH":4, "doorV":
 //   3 = walls on all four sides, but none on the diagonals (inside corners)
 //   4 = walls all around
 WALL_ROW = 1
-ICE_ROW = 2
+BREAKABLE_ROW = 2
 WALL_PIECES = 5
 
 // Row 3: shadows that walls cast on the floor (the light comes from the lower
@@ -86,7 +92,9 @@ sheets.generators = {"file":"sprites/generators.png", "cols":3, "rows":GENERATOR
 sheets.items = {"file":"sprites/items.png", "cols":ITEM_NAMES.len, "rows":1}
 // shots: one row per hero (HERO_NAMES order), SHOT_FRAMES of spin animation
 sheets.shots = {"file":"sprites/shots.png", "cols":SHOT_FRAMES, "rows":HERO_NAMES.len + ENEMY_SHOT_ROWS.len}
-sheets.tiles = {"file":"sprites/tiles.png", "cols":9, "rows":4}
+for theme in THEME_NAMES
+	sheets["tiles_" + theme] = {"file":"sprites/tiles_" + theme + ".png", "cols":10, "rows":4}
+end for
 sheets.effects = {"file":"sprites/effects.png", "cols":EFFECT_FRAMES, "rows":EFFECT_ROWS.len}
 for sh in sheets.values
 	if not sh.hasIndex("cell") then sh.cell = CELL
@@ -106,6 +114,14 @@ loadAll = function(assetsDir)
 		end if
 		textures[name] = tex
 	end for
+end function
+
+// Name of the tile sheet to use for a theme (the default theme's sheet if
+// that one is missing).
+tileSheet = function(theme)
+	name = "tiles_" + theme
+	if textures.hasIndex(name) and textures[name] != null then return name
+	return "tiles_" + DEFAULT_THEME
 end function
 
 // Draw one cell, centered on (x, y).

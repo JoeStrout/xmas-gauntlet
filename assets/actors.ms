@@ -259,6 +259,7 @@ Player.update = function(dt)
 
 	self.checkPickups
 	self.checkDoors
+	self.checkTraps
 	if game.level.tileAt(self.x, self.y) == "X" then self.startExit
 	self.checkTeleporter
 end function
@@ -454,6 +455,18 @@ Player.checkDoors = function
 	game.level.openDoor door[0], door[1]
 	self.keys -= 1
 	audio.playAt "door", self.x
+end function
+
+// Stepping (by our center) onto a trap plate springs the trap: its walls
+// vanish in a puff of dust.  Only players spring traps.
+Player.checkTraps = function
+	lv = game.level
+	plate = lv.trapAt(floor(self.x / T), floor(self.y / T))
+	if plate == null then return
+	audio.playAt "trap", self.x
+	for w in lv.springTrap(plate)
+		addPoof (w[0] + 0.5) * T, (w[1] + 0.5) * T
+	end for
 end function
 
 Player.takeDamage = function(amount)

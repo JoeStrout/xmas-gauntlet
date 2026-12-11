@@ -1,7 +1,8 @@
 # Art Spec: Sprite Sheets
 
 All game graphics come from PNG sprite sheets in `assets/sprites/`. The
-stand-in sheets there now are drawn by `gfx-work/make_standin_art.ms`; replace any
+stand-in sheets there now are drawn by `gfx-work/make_standin_art.ms` (tile
+sheets: one script per level theme in `gfx-work/tiles/`); replace any
 sheet with real art (same file name, same layout) and the game picks it up.
 
 The layout is defined in code in `assets/sprites.ms`; this file describes the
@@ -36,7 +37,7 @@ same thing for artists. If the two disagree, `sprites.ms` wins.
 | `generators.png` | 96 × 320 | one row per generator: trash pile, gingerbread house, Grinch cave, toy chest, snow pile, toy fort, mutant snow pile, hazard snow pile (spawns Exploding Snow Goons), spider nest (a silk cocoon with eggs bulging out), tangled lights (a knot of Christmas-light wire plugged into an outlet; draw its bulbs unlit, at the spots listed in `sprites.LIGHT_BULBS`, because the game lights them and makes them blink); columns are levels 1, 2, 3 |
 | `items.png` | 128 × 32 | food (cookies & milk), treasure (present), key (candy cane), potion |
 | `shots.png` | 128 × 192 | rows 0–3: one per hero (Warrior, Valkyrie, Wizard, Elf); row 4: Toy Soldier's musket ball; row 5: Snow Goon's snowball. 4 frames of spin animation each |
-| `tiles.png` | 288 × 128 | row 0: floor variants 0–3, east-west door, north-south door, exit, teleporter pad, spiderweb (transparent between its threads: it's drawn over the floor, under the players and monsters, at 1.25× size so it spills a little past its tile, and fades as it's torn); row 1: 5 brick wall pieces; row 2: the same 5 pieces in ice, for breakable walls; row 3: floor shadows, columns 1–7 (see below) |
+| `tiles_THEME.png` (one per level theme: `village`, `candyLane`, `forest`, `snowmen`, `workshop`, `gingerbread`, `iceCaves`, `grinchLair`, `attic`, `express`, `aurora`, `northPole`) | 288 × 128 each | row 0: floor variants 0–3, east-west door, north-south door, exit, teleporter pad, spiderweb (transparent between its threads: it's drawn over the floor, under the players and monsters, at 1.25× size so it spills a little past its tile, and fades as it's torn); row 1: 5 wall pieces; row 2: 5 breakable-wall pieces; row 3: floor shadows, columns 1–7 (see below) |
 | `effects.png` | 128 × 128 | row 0: "poof" (hit/death), 4 frames; row 1: magic sparkle, 4 frames; row 2: snow burst (teleporter departure; played backward for an arrival, and drawn at 1.75× scale), 4 frames; row 3: explosion (an Exploding Snow Goon; drawn scaled up to the blast size, 3.5×), 4 frames |
 
 ### Monster levels
