@@ -33,7 +33,7 @@ GENERATOR_NAMES = ["trashPile", "gingerbreadHouse", "grinchCave", "toyChest", "s
 LIGHT_BULBS = [[7, 11, [255, 60, 60, 255]], [23, 8, [80, 220, 90, 255]],
   [15, 5, [255, 210, 60, 255]], [26, 18, [80, 150, 255, 255]],
   [11, 21, [255, 140, 40, 255]], [19, 15, [230, 90, 230, 255]]]
-ITEM_NAMES = ["food", "treasure", "key", "potion"]
+ITEM_NAMES = ["food", "treasure", "key", "potion", "coal"]
 
 HERO_WALK_FRAMES = 3     // columns 0-2: walk cycle; column 3: attack pose
 HERO_ATTACK_COL = 3

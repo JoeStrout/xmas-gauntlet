@@ -46,6 +46,7 @@ drawHeroBox = function(heroIndex, y)
 	raylib.DrawRectangleLines X0 + 8, y + 4, W - 16, BOX_H - 8, c
 	raylib.DrawText hero.name.upper, x, y + 14, 36, c
 	p = game.playerFor(heroIndex)
+	if p != null and p.isIt then drawItBadge X0 + W - 24, y + 14
 	if p == null then
 		if game.lives > 0 then
 			if blink then raylib.DrawText "PRESS FIRE TO JOIN", x, y + 70, 30, white
@@ -79,6 +80,13 @@ drawHeroBox = function(heroIndex, y)
 		sprites.drawScaled "items", sprites.ITEM_NAMES.indexOf("potion"), 0, ix, y + 150, 1.5
 		ix += 34
 	end for
+end function
+
+// "IT" in a badge, right-aligned at (right, y): marks the hero who is It.
+drawItBadge = function(right, y)
+	w = raylib.MeasureText("IT", 32)
+	raylib.DrawRectangleRounded [right - w - 20, y - 2, w + 20, 40], 0.3, 6, actors.IT_COLOR
+	raylib.DrawText "IT", right - w - 10, y + 2, 32, [40, 20, 0, 255]
 end function
 
 // Messages drawn over the dungeon view (in screen coordinates).

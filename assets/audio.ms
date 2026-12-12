@@ -14,7 +14,7 @@ SFX_NAMES = ["shoot", "hitEnemy", "enemyDie", "hitGenerator", "generatorDie",
   "playerHurt", "playerDie", "food", "treasure", "key", "potion", "door",
   "magic", "exit", "join", "continue", "hitWall", "wallBreak", "musket", "throw", "splat", "teleport", "teleportIn",
   "mutate", "fuse", "explode", "stuck", "webHit", "webBreak", "spark", "trap",
-  "frostDrain", "frostClink", "frostShatter", "frostGone", "zap"]
+  "frostDrain", "frostClink", "frostShatter", "frostGone", "zap", "tagged"]
 
 // Voice lines: id -> caption.  "{hero}" is replaced by the hero's name.
 VOICE_LINES = {}
@@ -29,6 +29,7 @@ VOICE_LINES.levelStart = "Let's see you get out of this one!"
 VOICE_LINES.doorsOpen = "All doors are now open!"
 VOICE_LINES.wallsToExits = "All walls are now exits!"
 VOICE_LINES.gameOver = "Game over. Merry Christmas!"
+VOICE_LINES.nowIt = "{hero} is now It!"
 
 // Heroes that may have their own clip of a line (voice/<line>_<hero>.wav).
 VOICE_HEROES = ["warrior", "valkyrie", "wizard", "elf"]

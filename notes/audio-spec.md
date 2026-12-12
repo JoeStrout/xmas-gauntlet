@@ -33,6 +33,7 @@ them with a real sound of the same name.
 | frostClink | a shot or a blow glances off Jack Frost |
 | frostShatter | magic destroys Jack Frost |
 | frostGone | Jack Frost has drained his fill and melts away |
+| tagged | a player becomes "It" (touching coal, or tagged by a teammate) |
 | playerHurt | a player takes damage |
 | playerDie | a player's health runs out |
 | food | cookies & milk picked up |
@@ -71,6 +72,7 @@ For each line, the game first looks for a hero-specific file,
 | doorsOpen | All doors are now open! | 4 minutes into a level, every door opens |
 | wallsToExits | All walls are now exits! | 8 minutes into a level |
 | gameOver | Game over. Merry Christmas! | everyone is out |
+| nowIt | {hero} is now It! | a player becomes "It" |
 
 Hero names for file names: `warrior`, `valkyrie`, `wizard`, `elf` (`VOICE_HEROES` in `audio.ms`).
 At launch the game lists any `.wav` in `voice/` that matches no line and hero, and quits

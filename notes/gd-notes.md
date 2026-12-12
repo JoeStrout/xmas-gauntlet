@@ -40,11 +40,14 @@ This is a Christmas-themed Gauntlet clone, to be played by the family on Christm
 
 A trap is a pressure plate (`^` in a level map) that makes every trap wall (`=`) vanish, in a puff of dust, when a player steps on it. It works once: all of a trap's plates disappear when it's sprung. A level can have more trap groups, each with its own pair of characters, set with a line like `;trap ! opens ~`. Monsters don't spring traps. Trap walls look and act like plain walls until then. `tools/check_levels.ms` counts a trap as sprung as soon as the team can reach one of its plates.
 
+## "It" (done)
+
+From Gauntlet II. A lump of coal (`c` in a level map) drifts slowly and aimlessly about the open floor (`COAL_SPEED`; it turns every `COAL_TURN_MIN`–`COAL_TURN_MAX` seconds or when it meets a wall, door, generator or exit). Shots pass through it and monsters ignore it. A hero who touches it becomes "It", and the coal vanishes (it floats on past a hero who is already It). While a hero is It, every monster goes after them alone and ignores the others; "IT" and a small triangle hover over the hero's head, and the hero's status box shows an IT badge. It passes to a teammate the It hero touches (within 10 px, `TAG_GAP`), but not straight back: the two must get clear of each other first. It ends when the hero dies or the level ends. Sound `tagged`, voice line `nowIt` ("{hero} is now It!").
+
 ## Planned features (definitely in)
 
-Not implemented yet. Each one needs a map character, a stand-in sprite, and a sound.
+None left right now. A new one needs a map character, a stand-in sprite, and a sound.
 
-- **"It"** (from Gauntlet II): a creature or object that tags the player who touches it. While a player is "It", every monster ignores the other players and goes after them. A player passes It on by touching another player. It also ends when the level ends. Open question: a Christmas theme, such as a "Naughty List" tag or mistletoe.
 
 ## Decisions (2026-12-11)
 

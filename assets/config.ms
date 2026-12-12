@@ -59,6 +59,12 @@ FROST_DRAIN_RATE = 50     // health per second he drains from a player he touche
 FROST_DRAIN_TOTAL = 200   // he melts away after draining this much in all
 FROST_POINTS = [1000, 2000, 1000, 4000, 2000, 6000, 8000]  // for each one killed with magic, in turn
 
+// "It" (Gauntlet II): a lump of coal (c in a level map) drifts about; the
+// hero who touches it is It, and every monster goes after them alone.
+COAL_SPEED = 20           // world units per second it drifts
+COAL_TURN_MIN = 1.5       // it wanders off in a new direction every this-many...
+COAL_TURN_MAX = 4.0       // ...to this-many seconds (or when it meets a wall)
+
 // Strands of Christmas lights (Gauntlet II's force fields; * in a level
 // map): they all blink together, and shock any player standing on one
 // while it's lit.  Armor doesn't help.  Monsters are unaffected.

@@ -55,6 +55,7 @@ defaultLegend.w = ["Spider", 1]
 defaultLegend.u = ["MutantSnowGoon", 1]
 defaultLegend.e = ["ExplodingSnowGoon", 1]
 defaultLegend.j = ["JackFrost", 1]
+defaultLegend.c = ["Coal", 1]      // "It": tags the hero who touches it
 defaultLegend.T = ["TrashPile", 1]
 defaultLegend.H = ["GingerbreadHouse", 1]
 defaultLegend.C = ["GrinchCave", 1]

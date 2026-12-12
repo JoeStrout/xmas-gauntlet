@@ -121,6 +121,27 @@ Actor.tryMove = function(dx, dy)
 	return blocker
 end function
 
+// Are we up against `p` (anyone on the grid): within `gap` of their box, or
+// right next to them on the grid (so the cells they hold are all that keeps
+// us apart)?
+// Grid neighbors can be up to nearly a cell apart, since nobody may enter a
+// cell someone else's box touches.
+Actor.against = function(p, gap=6)
+	dx = p.x - self.x
+	dy = p.y - self.y
+	reach = self.body + p.body + gap
+	if abs(dx) < reach and abs(dy) < reach then return true
+	if abs(dx) >= reach + T or abs(dy) >= reach + T then return false
+	// would a small step toward them run into them?
+	sx = sign(round(dx)) * 4
+	sy = sign(round(dy)) * 4
+	for probe in [[sx, 0], [0, sy], [sx, sy]]
+		if probe[0] == 0 and probe[1] == 0 then continue
+		if refEquals(self.blockerAt(self.x + probe[0], self.y + probe[1]), p) then return true
+	end for
+	return false
+end function
+
 Actor.touches = function(other, slop=0)
 	d = self.radius + other.radius + slop
 	ddx = other.x - self.x
@@ -268,6 +289,7 @@ Player.update = function(dt)
 	self.checkDoors
 	self.checkTraps
 	self.checkLights dt
+	self.checkTag
 	if game.level.tileAt(self.x, self.y) == "X" then self.startExit
 	self.checkTeleporter
 end function
@@ -395,6 +417,33 @@ Player.tearWeb = function
 	end if
 end function
 
+// "It" (from Gauntlet II): while one hero is It, every monster goes after
+// them and ignores everyone else.  A hero becomes It by touching a lump of
+// coal (see Coal), and passes It on by touching a teammate.  The one who
+// just passed it can't be tagged straight back: they have to get clear of
+// the new It first.  (game.itPlayer, game.itFrom; see main.ms.)
+Player.isIt = function
+	return refEquals(game.itPlayer, self)
+end function
+
+TAG_GAP = 10   // heroes this close (between boxes) count as touching; heroes
+               // centered on neighboring tiles are 8 apart, and can't get closer
+Player.checkTag = function
+	if not self.isIt then return
+	for q in game.players
+		if refEquals(q, self) or q.state != "alive" then continue
+		touching = self.against(q, TAG_GAP)
+		if refEquals(q, game.itFrom) then
+			if not touching then game.itFrom = null
+			continue
+		end if
+		if touching then
+			game.makeIt q, self
+			return
+		end if
+	end for
+end function
+
 Player.checkHealthWarnings = function
 	if self.health > config.LOW_HEALTH then
 		self.warnedLow = false
@@ -506,6 +555,7 @@ end function
 
 Player.die = function
 	self.releaseCells
+	if self.isIt then game.clearIt
 	self.health = 0
 	addPoof self.x, self.y
 	audio.playAt "playerDie", self.x
@@ -567,6 +617,23 @@ Player.draw = function
 	end if
 	sprites.draw self.hero.sprite, col, self.dir, self.x, self.y - sprites.CHAR_FOOT_OFFSET, tint
 	if self.shocked > 0 then drawSparks self.x, self.y - sprites.CHAR_FOOT_OFFSET, t
+	if self.isIt then drawItMarker self.x, self.y - sprites.CHAR_FOOT_OFFSET - 27 + sin(t * 6) * 1.5
+end function
+
+// "IT" with a little triangle pointing down, as in Gauntlet II, over the
+// head of the hero who's It; (x, y) is the triangle's tip.
+IT_COLOR = [255, 235, 90, 255]
+IT_SHADOW = [0, 0, 0, 200]
+drawItMarker = function(x, y)
+	x = round(x)
+	y = round(y)
+	for pass in [1, 0]
+		c = IT_COLOR
+		if pass then c = IT_SHADOW
+		raylib.DrawTriangle [x - 4 + pass, y - 5 + pass], [x + pass, y + pass], [x + 4 + pass, y - 5 + pass], c
+		w = raylib.MeasureText("IT", 10)
+		raylib.DrawText "IT", x - w / 2 + pass, y - 16 + pass, 10, c
+	end for
 end function
 
 // Little jagged electric arcs flickering around a shocked hero at (x, y).
@@ -686,26 +753,6 @@ Enemy.move = function(dir, side, dt)
 		return d
 	end for
 	return null
-end function
-
-// Are we up against player `p`: within `gap` of their box, or right next
-// to them on the grid (so the cells they hold are all that keeps us apart)?
-// Grid neighbors can be up to nearly a cell apart, since nobody may enter a
-// cell someone else's box touches.
-Enemy.against = function(p, gap=6)
-	dx = p.x - self.x
-	dy = p.y - self.y
-	reach = self.body + p.body + gap
-	if abs(dx) < reach and abs(dy) < reach then return true
-	if abs(dx) >= reach + T or abs(dy) >= reach + T then return false
-	// would a small step toward them run into them?
-	sx = sign(round(dx)) * 4
-	sy = sign(round(dy)) * 4
-	for probe in [[sx, 0], [0, sy], [sx, sy]]
-		if probe[0] == 0 and probe[1] == 0 then continue
-		if refEquals(self.blockerAt(self.x + probe[0], self.y + probe[1]), p) then return true
-	end for
-	return false
 end function
 
 Enemy.attack = function(player)
@@ -1594,6 +1641,77 @@ Potion.shot = function(shooter)
 	end if
 end function
 
+// A lump of coal: Gauntlet II's "It".  It drifts slowly and aimlessly
+// about the open floor (walls, doors and generators turn it aside, but
+// nothing else does: shots pass through it and it ignores monsters).  A
+// hero who touches it becomes It, and it vanishes; It passes over anyone
+// who already is.
+Coal = new Item
+Coal.col = sprites.ITEM_NAMES.indexOf("coal")
+Coal.body = 10            // half-size of the box that must stay clear of walls
+Coal.heading = null       // compass direction (0-7) it's drifting
+Coal.turnTimer = 0
+Coal.phase = 0
+
+Coal.update = function(dt)
+	self.phase += dt
+	self.turnTimer -= dt
+	if self.heading == null or self.turnTimer <= 0 then self.pickHeading
+	v = sprites.dirVectors[self.heading]
+	step = config.COAL_SPEED * dt
+	x = self.x + v[0] * step
+	y = self.y + v[1] * step
+	if self.canFloat(x, y) then
+		self.x = x
+		self.y = y
+	else
+		self.pickHeading
+	end if
+end function
+
+// Could its box sit at (x, y) without overlapping anything solid?
+Coal.canFloat = function(x, y)
+	h = self.body
+	lv = game.level
+	for row in range(floor((y - h) / T), floor((y + h - 0.001) / T))
+		for col in range(floor((x - h) / T), floor((x + h - 0.001) / T))
+			if lv.isSolid(col, row) or lv.tile(col, row) == "X" then return false
+		end for
+	end for
+	return true
+end function
+
+// Drift off in a new random direction (one that's open, if any is).
+Coal.pickHeading = function
+	self.turnTimer = config.COAL_TURN_MIN + rnd * (config.COAL_TURN_MAX - config.COAL_TURN_MIN)
+	first = floor(rnd * 8)
+	for i in range(0, 7)
+		d = (first + i) % 8
+		v = sprites.dirVectors[d]
+		if self.canFloat(self.x + v[0] * 4, self.y + v[1] * 4) then
+			self.heading = d
+			return
+		end if
+	end for
+	self.heading = first
+end function
+
+Coal.pickUp = function(player)
+	if player.isIt then return
+	self.dead = true
+	addPoof self.x, self.y
+	game.makeIt player
+end function
+
+Coal.draw = function
+	y = self.y - 4 + sin(self.phase * 2.5) * 2     // it floats, bobbing gently
+	glow = 0.5 + 0.5 * sin(self.phase * 4)
+	raylib.DrawEllipse self.x, self.y + 9, 9, 3, [0, 0, 0, 90]   // shadow
+	raylib.DrawCircle self.x, y, 14, [255, 90, 20, 25 + 30 * glow]    // a faint ember glow
+	raylib.DrawCircle self.x, y, 10, [255, 120, 40, 25 + 30 * glow]
+	sprites.draw "items", self.col, 0, self.x, y
+end function
+
 //======================================================================
 // Magic: knocks levels off every enemy and generator on screen (see config)
 //======================================================================
@@ -1735,7 +1853,7 @@ kinds = {"Bug":Bug, "Gremlin":Gremlin, "Gingerbread":Gingerbread, "Grinch":Grinc
   "SnowPile":SnowPile, "ToyFort":ToyFort, "MutantSnowGoon":MutantSnowGoon,
   "ExplodingSnowGoon":ExplodingSnowGoon, "MutantSnowPile":MutantSnowPile,
   "HazardSnowPile":HazardSnowPile, "Spider":Spider, "SpiderNest":SpiderNest,
-  "TangledLights":TangledLights, "JackFrost":JackFrost, "Food":Food, "Treasure":Treasure,
+  "TangledLights":TangledLights, "JackFrost":JackFrost, "Coal":Coal, "Food":Food, "Treasure":Treasure,
   "Key":Key, "Potion":Potion}
 
 // Make the object for a level spawn point, and add it to the right list.

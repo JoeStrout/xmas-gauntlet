@@ -1117,6 +1117,123 @@ frostTest = function(g)
 	end for
 end function
 
+// "It": a hero who touches a lump of coal becomes It and the coal goes;
+// monsters then go after only them; touching a teammate passes It on, but
+// not straight back until they've got clear of each other; coal passes
+// over someone already It; dying ends It; and coal drifts without ever
+// entering a wall.
+itTest = function(g)
+	T = config.TILE
+	lv = g.level
+	if g.players.len < 2 then
+		print "  It test: skipped (fewer than 2 heroes in the game)"
+		return
+	end if
+	a = g.players[0]
+	b = g.players[1]
+	saved = []
+	for p in [a, b]
+		saved.push {"p":p, "state":p.state, "x":p.x, "y":p.y, "health":p.health}
+		p.releaseCells
+		p.state = "alive"
+		p.health = 1000
+	end for
+	// put a on a free tile in view with a free tile beside it, if there is one
+	spot = null
+	for r in range(ceil(g.camY / T), floor((g.camY + config.WORLD_VIEW_H) / T) - 1)
+		for c in range(ceil(g.camX / T), floor((g.camX + config.WORLD_VIEW_W) / T) - 2)
+			x = (c + 0.5) * T
+			y = (r + 0.5) * T
+			if g.spotIsFree(x, y) and g.spotIsFree(x + T, y) then spot = [x, y]
+			if spot then break
+		end for
+		if spot then break
+	end for
+	if spot == null then spot = lv.openSpotNear(g.camX + config.WORLD_VIEW_W / 2, g.camY + config.WORLD_VIEW_H / 2, @g.spotIsFree)
+	a.place spot[0], spot[1]
+	// b, right beside a (a tile away, which the grid counts as touching)
+	besideA = function
+		for d in [[T, 0], [-T, 0], [0, T], [0, -T]]
+			if b.blockerAt(a.x + d[0], a.y + d[1]) == null then
+				b.place a.x + d[0], a.y + d[1]
+				return true
+			end if
+		end for
+		return false
+	end function
+	awayFromA = function
+		far = lv.openSpotNear(a.x + 5 * T, a.y, @g.spotIsFree)
+		b.releaseCells
+		b.place far[0], far[1]
+	end function
+	awayFromA
+	g.clearIt
+	saveItems = g.items
+	g.items = []
+	coal = (new actors.Coal).init(a.x, a.y)
+	g.items.push coal
+	a.checkPickups
+	if not a.isIt or not coal.dead then fail 6499, "touching coal didn't make the hero It"
+	// monsters near b chase a anyway
+	if not refEquals(g.nearestPlayer(b.x, b.y), a) then fail 6499, "a monster beside a non-It hero didn't target It"
+	// coal passes over someone already It
+	coal2 = (new actors.Coal).init(a.x, a.y)
+	g.items.push coal2
+	a.checkPickups
+	if coal2.dead then fail 6499, "coal was used up by a hero already It"
+	// pass It to b; no tag-back while they're still touching
+	if not besideA then
+		fail 6499, "no room beside " + a.hero.name + " to test passing It"
+	else
+		a.checkTag
+		if not b.isIt then fail 6499, "touching a teammate didn't pass It"
+		b.checkTag
+		if not b.isIt then fail 6499, "It was tagged straight back"
+		awayFromA
+		b.checkTag
+		if g.itFrom != null then fail 6499, "getting clear didn't allow a tag-back"
+		b.releaseCells
+		besideA
+		b.checkTag
+		if not a.isIt then fail 6499, "It couldn't be passed back after getting clear"
+	end if
+	// dying ends It
+	saveLives = g.lives
+	g.lives = 1
+	a.die
+	g.lives = saveLives
+	if g.itPlayer != null then fail 6499, "It outlived the hero's death"
+	print "  It test: checked tagging, chasing, passing, no tag-back, and death"
+	// coal drifts, and never into a wall
+	coal3 = (new actors.Coal).init(b.x, b.y)
+	x0 = coal3.x
+	y0 = coal3.y
+	moved = 0
+	for i in range(1, 1200)
+		coal3.update 1/60
+		if not coal3.canFloat(coal3.x, coal3.y) then
+			fail 6499, "coal drifted into a wall at " + coal3.x + ", " + coal3.y
+			break
+		end if
+	end for
+	moved = sqrt((coal3.x - x0) ^ 2 + (coal3.y - y0) ^ 2)
+	print "  It test: coal drifted " + round(moved) + " units in 20 s"
+	if moved < 1 then fail 6499, "coal didn't drift"
+	// put things back
+	g.items = saveItems
+	g.clearIt
+	for sv in saved
+		p = sv.p
+		p.releaseCells
+		p.state = sv.state
+		p.health = sv.health
+		if p.state == "alive" then
+			sp = lv.openSpotNear(sv.x, sv.y, @g.spotIsFree)
+			p.place sp[0], sp[1]
+		end if
+	end for
+end function
+
 // Light strands: a hero standing on one takes no harm while it's dark,
 // loses LIGHTS_DAMAGE per second (armor or not) while it's lit; and the
 // lights go dark, flicker, light, and go dark again on schedule.
@@ -1285,6 +1402,7 @@ globals.testDriver = function(frame)
 	if frame == 6495 and g.state == "playing" then frostTest g
 	if frame == 6497 and g.state == "playing" then lightsTest g
 	if frame == 6498 and g.state == "playing" then invisibleTest g
+	if frame == 6499 and g.state == "playing" then itTest g
 	if frame == 6500 and g.state == "playing" then stressTest g
 	if frame == 900 and g.players then
 		g.players[0].potions = 3

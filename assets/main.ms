@@ -65,6 +65,8 @@ game.camY = 0
 game.flash = 0
 game.bannerTime = 0
 game.levelTime = 0     // seconds spent on the current level
+game.itPlayer = null   // the hero who is "It" (every monster goes after them), or null
+game.itFrom = null     // who just passed It on (can't be tagged back until clear of It)
 game.highScores = []
 game.occ = []        // occupancy grid: who holds each map cell (or null)
 
@@ -143,7 +145,11 @@ game.allExited = function
 	return anyExited
 end function
 
+// The player monsters at (x, y) go after: whoever is "It", if anyone is
+// (and is here to chase), or else the nearest living player.
 game.nearestPlayer = function(x, y)
+	it = self.itPlayer
+	if it != null and it.state == "alive" then return it
 	best = null
 	bestD2 = 0
 	for p in self.players
@@ -220,6 +226,7 @@ end function
 
 game.playerOut = function(p)
 	p.releaseCells
+	if refEquals(p, self.itPlayer) then self.clearIt
 	p.state = "out"
 	self.recordScore p
 end function
@@ -230,6 +237,19 @@ game.recordScore = function(p)
 	self.highScores.sort "score", false
 	if self.highScores.len > 10 then self.highScores = self.highScores[:10]
 	saveHighScores
+end function
+
+// Make player p "It" (passed on from player `from`, or from a lump of coal).
+game.makeIt = function(p, from=null)
+	self.itPlayer = p
+	self.itFrom = from
+	audio.playAt "tagged", p.x
+	audio.say "nowIt", p.hero.name
+end function
+
+game.clearIt = function
+	self.itPlayer = null
+	self.itFrom = null
 end function
 
 //----------------------------------------------------------------------
@@ -274,6 +294,7 @@ game.loadLevel = function(num)
 	self.flash = 0
 	self.bannerTime = 3
 	self.levelTime = 0
+	self.clearIt
 	self.clearOccupancy
 	for sp in lv.spawns
 		actors.spawnFor sp
@@ -362,6 +383,9 @@ game.updatePlaying = function(dt)
 		if not g.dead and self.inView(g.x, g.y, config.TILE) then g.update dt
 	end for
 	margin = config.ACTIVE_MARGIN
+	for it in self.items
+		if not it.dead and self.inView(it.x, it.y, margin) then it.update dt
+	end for
 	for e in self.enemies
 		if not e.dead and self.inView(e.x, e.y, margin) then e.update dt
 	end for

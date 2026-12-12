@@ -820,6 +820,23 @@ circle 16, 21, 8, [70, 120, 240, 255]
 rect 13, 7, 6, 8, [70, 120, 240, 255]
 rect 12, 5, 8, 3, [150, 100, 60, 255]
 circle 13, 19, 2, [200, 220, 255, 255]
+setCell 4, 0    // coal: a lump of coal ("It"), with embers glowing in its cracks
+coalDark = [30, 28, 32, 255]
+coalMid = [58, 55, 62, 255]
+coalHi = [110, 108, 120, 255]
+circle 16, 17, 9, coalDark
+circle 11, 19, 6, coalDark
+circle 21, 19, 6, coalDark
+circle 15, 13, 5, coalMid
+circle 20, 15, 3, coalMid
+pixel 13, 11, coalHi
+pixel 14, 10, coalHi
+pixel 19, 13, coalHi
+line 9, 20, 14, 17, 1, [230, 80, 20, 255]
+line 14, 17, 17, 22, 1, [230, 80, 20, 255]
+line 18, 18, 23, 17, 1, [255, 140, 40, 255]
+pixel 14, 17, [255, 210, 90, 255]
+pixel 18, 18, [255, 210, 90, 255]
 saveSheet "items"
 
 //----------------------------------------------------------------------

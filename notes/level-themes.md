@@ -24,14 +24,18 @@ Each theme has its own tile set (`assets/sprites/tiles_NAME.png`, drawn by `gfx-
 - **Music:** Give each song a looping instrumental arrangement that matches the environment — spooky music-box sounds in the attic, military percussion in the workshop, ethereal synths in the labyrinth, triumphant orchestration in the finale.
 - **Visual identity:** Give each level its own wall and floor textures, dominant color palette, and two or three decorative props. That should produce considerable variety without an enormous art workload.
 - **Pacing:** Alternate claustrophobic mazes with spacious combat arenas, and treasure-rich levels with more punishing ones.
-- **Naughty List:** Use this as the Christmas-themed equivalent of *It*, particularly on levels 8, 11, and 12.
+- **It:** a drifting lump of coal (`c`) makes whoever touches it "It". It's on levels 4, 8, 10, 11 and 12 (see below).
 - **Finale:** Make the last exit lead to a celebratory Christmas victory screen, with each hero's score and the number of shared lives remaining.
 
 The level gimmicks are deliberately kept within the existing or planned mechanics, so no level requires its own gameplay subsystem.
 
 ## Level designs (2026-12-12)
 
-The 12 maps in `assets/levels/`. Difficulty climbs mostly through generator levels (all level 1 early on, mostly 2–3 by the end), less food, and more ways to get ambushed. Jack Frost first appears on level 4.
+The 12 maps in `assets/levels/`. Difficulty climbs mostly through generator levels (all level 1 early on, mostly 2–3 by the end), less food, and more ways to get ambushed. Jack Frost first appears on level 4, and coal ("It") on level 4 too.
+
+Where the coal is: level 4, out in the middle of the snowfield (snowmen's coal); level 8, in the open cavern south of the central hoard (the Grinch's stolen coal); level 10, in the coal car, among the exploding goons; level 11, on the exit island; level 12, in the great hall below the throne room wings.
+
+On levels 3, 8, 11 and 12, `z` (not `c`) marks the level's stronger Grinch Caves, since `c` is the coal.
 
 | # | Size | Layout | Mechanics introduced or featured |
 |---:|---|---|---|
@@ -51,5 +55,4 @@ The 12 maps in `assets/levels/`. Difficulty climbs mostly through generator leve
 Not done yet:
 
 - Level 9 plays Carol of the Bells slowed down (`bells 0.8`), since there is no God Rest Ye Merry, Gentlemen in `assets/bgm` yet.
-- The Naughty List (It) isn't implemented, so levels 8, 11 and 12 don't use it.
 - Finishing level 12 wraps back to level 1; there's no victory screen yet.
