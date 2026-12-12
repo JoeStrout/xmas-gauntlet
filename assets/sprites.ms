@@ -25,7 +25,7 @@ dirIndex = function(dx, dy)
 end function
 
 HERO_NAMES = ["warrior", "valkyrie", "wizard", "elf"]
-ENEMY_NAMES = ["bug", "gremlin", "gingerbread", "grinch", "nutcracker", "snowgoon", "toysoldier", "mutantgoon", "boomgoon", "spider"]
+ENEMY_NAMES = ["bug", "gremlin", "gingerbread", "grinch", "nutcracker", "snowgoon", "toysoldier", "mutantgoon", "boomgoon", "spider", "jackfrost"]
 GENERATOR_NAMES = ["trashPile", "gingerbreadHouse", "grinchCave", "toyChest", "snowPile", "toyFort", "mutantSnowPile", "hazardSnowPile", "spiderNest", "tangledLights"]
 
 // Bulbs on the tangled-lights generator: [x, y] within its 32x32 cell, and

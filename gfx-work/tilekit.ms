@@ -301,6 +301,78 @@ wallPieces = function(row, mat)
 	end for
 end function
 
+// Breakable walls: the theme's own walls, a little cracked and chipped, so
+// they blend in until you look closely.  Copies the finished WALL_ROW into
+// BREAKABLE_ROW and damages the copy, so call it after drawing the walls.
+// The damage sits at the same spot in every piece, so cracks join up
+// across quarters.  opts (optional map):
+//   dark:  how much a crack darkens what's under it (default 0.55)
+//   light: how much a crack's lit edge brightens it (default 1.2)
+//   crack: a color to draw cracks in instead of darkening (e.g. pale for ice)
+CRACKS = [
+  [[5,5], [8,7], [11,7], [14,10], [13,13], [17,16]],
+  [[11,7], [13,4]],
+  [[26,12], [24,16], [25,19], [22,23], [23,27], [21,30]],
+  [[24,16], [28,18]]]
+CHIPS = [[27, 4], [9, 24]]   // small pits (top) or notches (face edge)
+
+crackedWalls = function(opts=null)
+	if opts == null then opts = {}
+	dark = mapGet(opts, "dark", 0.55)
+	light = mapGet(opts, "light", 1.2)
+	crackColor = mapGet(opts, "crack", null)
+	// copy the walls
+	for piece in range(0, WALL_PIECES - 1)
+		for y in range(0, C - 1)
+			for x in range(0, C - 1)
+				cell piece, WALL_ROW
+				c = getPixel(x, y)
+				cell piece, BREAKABLE_ROW
+				pixel x, y, c
+			end for
+		end for
+	end for
+	// which pixels are cracked
+	marks = {}
+	for path in CRACKS
+		for i in range(1, path.len - 1)
+			a = path[i - 1]; b = path[i]
+			n = max(abs(b[0] - a[0]), abs(b[1] - a[1]))
+			for k in range(0, n)
+				marks[round(a[0] + (b[0] - a[0]) * k / n) + "," + round(a[1] + (b[1] - a[1]) * k / n)] = 1
+			end for
+		end for
+	end for
+	for p in CHIPS
+		for d in [[0,0], [1,0], [0,1], [1,1], [2,0]]
+			marks[(p[0] + d[0]) + "," + (p[1] + d[1])] = 1
+		end for
+	end for
+	// light comes from the lower left, so the upper-right lip of a crack
+	// catches it
+	lit = {}
+	for k in marks.indexes
+		xy = k.split(",")
+		k2 = (xy[0].val + 1) + "," + (xy[1].val - 1)
+		if not marks.hasIndex(k2) then lit[k2] = 1
+	end for
+	for piece in range(0, WALL_PIECES - 1)
+		cell piece, BREAKABLE_ROW
+		for k in marks.indexes
+			xy = k.split(","); x = xy[0].val; y = xy[1].val
+			c = getPixel(x, y)
+			if c[3] == 0 then continue
+			if crackColor then pixel x, y, crackColor else pixel x, y, shade(c, dark)
+		end for
+		for k in lit.indexes
+			xy = k.split(","); x = xy[0].val; y = xy[1].val
+			c = getPixel(x, y)
+			if c[3] == 0 then continue
+			pixel x, y, shade(c, light)
+		end for
+	end for
+end function
+
 // A simple material: a flat top with optional brick courses, a darker
 // face, lit left side and shaded right side.
 //   base: the top color
@@ -508,15 +580,14 @@ end function
 
 //----------------------------------------------------------------------
 // A complete, plain sheet from a palette: a map with any of
-//   floor, wall, mortar, cap, breakable, door, trim, shadow
-// (colors; wallBrick and breakableBrick are true/false).
+//   floor, wall, mortar, cap, door, trim, shadow
+// (colors; wallBrick is true/false).
 
 basicTheme = function(p)
 	standardFloors p.floor
 	w = simpleMaterial(p.wall, mapGet(p, "wallBrick", true), mapGet(p, "mortar", null), mapGet(p, "cap", null))
 	wallPieces WALL_ROW, w
-	b = simpleMaterial(p.breakable, mapGet(p, "breakableBrick", false))
-	wallPieces BREAKABLE_ROW, b
+	crackedWalls
 	shadows mapGet(p, "shadow", null)
 	standardDoors mapGet(p, "door", [120, 72, 32, 255]), mapGet(p, "trim", [235, 195, 60, 255])
 	standardExit

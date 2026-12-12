@@ -243,89 +243,9 @@ end function
 tk.wallPieces tk.WALL_ROW, wall
 
 //----------------------------------------------------------------------
-// Breakable walls: heaps of stolen junk and trash.
+// Breakable walls: the walls above, cracked and chipped (see tilekit).
 
-junk = newGrid(heap)
-// grainy heap of rubbish
-for y in range(0, 31)
-	for x in range(0, 31)
-		h = tk.hash(x, y, 21)
-		if h < 0.18 then junk[y][x] = heapDark
-		if h > 0.85 then junk[y][x] = tk.shade(heap, 1.25)
-	end for
-end for
-// outlined blob: dark outline, body, lit lower-left
-blob = function(cx, cy, rx, ry, c)
-	gellipse junk, cx, cy, rx + 1, ry + 1, heapDark
-	gellipse junk, cx, cy, rx, ry, tk.shade(c, 0.8)
-	gellipse junk, cx - 0.6, cy + 0.6, rx - 0.8, ry - 0.8, c
-end function
-// planks
-gline junk, 1, 3, 13, 9, heapDark
-gline junk, 1, 4, 13, 10, heapDark
-gline junk, 1, 2, 13, 8, [150, 104, 60, 255]
-gline junk, 1, 3, 13, 9, [118, 80, 46, 255]
-gline junk, 18, 29, 29, 23, heapDark
-gline junk, 18, 28, 29, 22, [140, 96, 56, 255]
-// crumpled wrapping paper (dull colors so they don't look like presents)
-blob 22, 9, 4, 3, [150, 52, 56, 255]
-gput junk, 21, 9, heapDark
-gput junk, 23, 8, heapDark
-blob 7, 21, 3.5, 3, [64, 82, 140, 255]
-gput junk, 8, 21, heapDark
-blob 28, 30, 3, 2.5, [176, 150, 70, 255]
-// tin cans (seen from above: a ring)
-for p in [[13, 16], [3, 11], [25, 18]]
-	gellipse junk, p[0], p[1], 3.5, 3.5, heapDark
-	gellipse junk, p[0], p[1], 2.6, 2.6, [160, 166, 176, 255]
-	gellipse junk, p[0], p[1], 1.6, 1.6, [80, 84, 92, 255]
-	gput junk, p[0] - 2, p[1] + 1, [225, 230, 240, 255]
-	gput junk, p[0] - 1, p[1] + 2, [225, 230, 240, 255]
-end for
-// a scrap of tinsel and a broken ornament
-gline junk, 14, 25, 20, 20, [210, 175, 70, 255]
-gput junk, 15, 25, [255, 235, 140, 255]
-gput junk, 18, 21, [255, 235, 140, 255]
-gellipse junk, 30, 4, 1.6, 1.6, [70, 120, 180, 255]
-gput junk, 29, 3, [180, 210, 240, 255]
-gput junk, 31, 5, heapDark
-
-pile = new tk.SimpleMaterial
-pile.drawTop = function
-	blit junk
-end function
-pile.face = function(x, y)
-	if y == 0 then return tk.shade(heap, 1.1)
-	sx = x % 16
-	// a can lying on its side
-	if sx >= 2 and sx <= 6 and y >= 2 and y <= 6 then
-		if sx == 2 or sx == 6 or y == 2 or y == 6 then return heapDark
-		if sx == 3 then return [200, 204, 214, 255]
-		if y == 4 then return [150, 52, 56, 255]   // the label
-		return [120, 124, 134, 255]
-	end if
-	// a plank end
-	if sx >= 9 and sx <= 13 and y >= 4 and y <= 6 then
-		if sx == 9 then return [180, 130, 80, 255]
-		return [118, 80, 46, 255]
-	end if
-	h = tk.hash(x, y, 31)
-	if h < 0.3 then return heapDark
-	if h > 0.85 then return tk.shade(heap, 0.9)
-	return tk.shade(heap, 0.6)
-end function
-pile.leftSide = function(x, y)
-	if tk.hash(x, y, 51) < 0.25 then return heapDark
-	return tk.shade(heap, 0.9)
-end function
-pile.rightSide = function(x, y)
-	if tk.hash(x, y, 52) < 0.25 then return heapDark
-	return tk.shade(heap, 0.45)
-end function
-pile.drawCap = function
-	tk.rect 0, 0, 32, 1, heapDark
-end function
-tk.wallPieces tk.BREAKABLE_ROW, pile
+tk.crackedWalls
 
 tk.shadows shadowCol
 

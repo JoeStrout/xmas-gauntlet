@@ -54,6 +54,11 @@ WEB_HP = 8              // damage it takes to tear a web away
 WEB_TEAR_DELAY = 0.25   // seconds between tries
 MAX_WEBS = 40           // spiders stop spinning webs when a level has this many
 
+// Jack Frost (Gauntlet's Death): only magic can destroy him.
+FROST_DRAIN_RATE = 50     // health per second he drains from a player he touches (armor doesn't help)
+FROST_DRAIN_TOTAL = 200   // he melts away after draining this much in all
+FROST_POINTS = [1000, 2000, 1000, 4000, 2000, 6000, 8000]  // for each one killed with magic, in turn
+
 WALL_HITS = 3           // shots it takes to knock down a breakable wall
 
 // Gauntlet's safety valve, so a team that wasted its keys can't get stuck:

@@ -1,7 +1,7 @@
 // iceCaves.ms: tile set for the "iceCaves" theme (The Ice Caverns): a dark
 // frozen floor with faint cracks and trapped bubbles, walls of deep blue
-// crystalline rock (faceted, with glints), breakable walls as stacked pale
-// cracked ice blocks, iron-banded frozen doors with a candy-cane stripe,
+// crystalline rock (faceted, with glints), breakable walls of the same rock
+// with frosty cracks, iron-banded frozen doors with a candy-cane stripe,
 // a stairway cut down into the ice as the exit, and a hexagonal crystal
 // pad as the teleporter.
 //
@@ -20,9 +20,7 @@ floorDeep = [14, 19, 33, 255]
 rock = [46, 64, 132, 255]
 rockLine = [18, 22, 52, 255]
 glint = [220, 240, 255, 255]
-iceBlock = [150, 206, 232, 255]
-iceGap = [62, 104, 150, 255]
-iceCrack = [70, 120, 170, 255]
+frostCrack = [130, 172, 226, 255]
 white = [245, 252, 255, 255]
 iron = [92, 100, 120, 255]
 red = [210, 36, 44, 255]
@@ -168,93 +166,11 @@ end function
 tk.wallPieces tk.WALL_ROW, wall
 
 //----------------------------------------------------------------------
-// Breakable walls: stacked blocks of pale, cracked ice.  Courses 8 px
-// tall, blocks 16 wide in running bond; each block is lit along its lower
-// and left edges, deeper (more translucent-looking) toward the upper
-// right, with a white fracture line across it.
+// Breakable walls: the walls above, cracked and chipped (see tilekit).
+// Dark cracks would get lost among the rock's facet lines, so these are
+// pale and frosty.
 
-blockAt = function(x, y)
-	r = floor(y / 8)
-	off = (r % 2) * 8
-	k = floor(((x - off) % 32 + 32) % 32 / 16)
-	lx = ((x - off) % 16 + 16) % 16
-	return [r, k, lx, y % 8]
-end function
-
-iceTop = []
-for y in range(0, 31)
-	row = []
-	for x in range(0, 31)
-		b = blockAt(x, y)
-		lx = b[2]; ly = b[3]
-		if ly == 7 or lx == 0 then
-			row.push iceGap
-			continue
-		end if
-		f = 1.0 - 0.012 * lx + 0.02 * ly + 0.08 * tk.hash(b[0], b[1], 31)
-		c = tk.shade(iceBlock, f)
-		if ly == 6 or lx == 1 then c = tk.mix(c, white, 0.55)       // lit lower-left rim
-		if ly == 0 or lx == 15 then c = tk.shade(c, 0.85)           // upper-right rim
-		row.push c
-	end for
-	iceTop.push row
-end for
-// cracks: one jagged fracture per block, plus a deep inner flaw
-cracks = [[[3, 1], [6, 3], [6, 4], [10, 5]], [[12, 1], [10, 2], [10, 3], [8, 5]], [[2, 5], [5, 4], [6, 2], [8, 1]], [[6, 1], [7, 3], [10, 3], [12, 5]]]
-for r in range(0, 3)
-	off = (r % 2) * 8
-	for k in range(0, 1)
-		cr = cracks[(r * 2 + k + r) % 4]
-		x0 = off + k * 16
-		for i in range(0, cr.len - 2)
-			a = cr[i]; b = cr[i + 1]
-			steps = max(abs(b[0] - a[0]), abs(b[1] - a[1]))
-			for t in range(0, steps)
-				px = round(a[0] + (b[0] - a[0]) * t / steps)
-				py = round(a[1] + (b[1] - a[1]) * t / steps)
-				iceTop[r * 8 + py][(x0 + px) % 32] = iceCrack
-			end for
-		end for
-		// a glassy glint where the crack starts
-		iceTop[r * 8 + cr[0][1]][(x0 + cr[0][0] + 1) % 32] = white
-	end for
-end for
-
-ice = new tk.SimpleMaterial
-ice.drawTop = function
-	for y in range(0, 31)
-		row = iceTop[y]
-		for x in range(0, 31)
-			tk.pixel x, y, row[x]
-		end for
-	end for
-end function
-ice.face = function(x, y)
-	if y == 0 then return white
-	lx = (x + 4) % 16
-	if lx == 0 then return iceGap
-	if y == FH - 1 then return tk.shade(iceBlock, 0.55)
-	if (lx == 6 and y == 2) or (lx == 7 and y == 3) or (lx == 7 and y == 4) or (lx == 8 and y == 5) then return iceCrack
-	if lx == 1 then return tk.shade(iceBlock, 0.95)
-	return tk.shade(iceBlock, 0.72 - 0.02 * y)
-end function
-FH = tk.FACE_H
-ice.leftSide = function(x, y)
-	if y % 8 == 7 then return iceGap
-	if x == 0 then return tk.mix(iceBlock, white, 0.4)
-	return tk.shade(iceBlock, 0.92)
-end function
-ice.rightSide = function(x, y)
-	if y % 8 == 7 then return tk.shade(iceGap, 0.7)
-	return tk.shade(iceBlock, 0.55)
-end function
-ice.drawCap = function
-	for h in [0, 16]
-		tk.rect h, 0, 16, 1, white
-		tk.pixel h + 9, 1, white
-	end for
-end function
-tk.wallPieces tk.BREAKABLE_ROW, ice
+tk.crackedWalls {"crack": frostCrack}
 
 tk.shadows shadowCol
 

@@ -29,6 +29,10 @@ them with a real sound of the same name.
 | webHit | a stuck player tears at the web |
 | webBreak | the web gives way and the player is free |
 | spark | tangled lights spit out a burst of gremlins |
+| frostDrain | Jack Frost drains a player's health (repeats about every 0.3 s while he does) |
+| frostClink | a shot or a blow glances off Jack Frost |
+| frostShatter | magic destroys Jack Frost |
+| frostGone | Jack Frost has drained his fill and melts away |
 | playerHurt | a player takes damage |
 | playerDie | a player's health runs out |
 | food | cookies & milk picked up |

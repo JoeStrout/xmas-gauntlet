@@ -167,73 +167,9 @@ end function
 tk.wallPieces tk.WALL_ROW, wall
 
 //----------------------------------------------------------------------
-// Breakable walls: woodpiles.  The top shows split logs lying east-west,
-// with snow on them; the front face shows the log ends.
+// Breakable walls: the walls above, cracked and chipped (see tilekit).
 
-pile = new tk.SimpleMaterial
-pile.drawTop = function
-	tk.rect 0, 0, 32, 32, tk.shade(bark, 0.55)
-	for row in range(0, 3)
-		y = row * 8
-		// logs 16 px long, offset by half a log each row
-		off = (row % 2) * 8
-		for k in range(0, 1)
-			x0 = off + k * 16
-			f = 0.92 + 0.16 * tk.hash(k, row, 5)
-			// a round log: dark at the top and bottom, highlight low (lit from below)
-			sh = [0.55, 0.8, 0.95, 1.05, 1.18, 0.7]
-			for xx in range(x0 + 2, x0 + 15)
-				px = xx % 32
-				for j in range(0, 5)
-					tk.pixel px, y + 1 + j, tk.shade(wood, f * sh[j])
-				end for
-			end for
-			// cut end at the left of each log: pale wood with a ring
-			ex = (x0 + 1) % 32
-			tk.rect ex, y + 2, 1, 4, logEnd
-			tk.pixel ex, y + 1, tk.shade(logEnd, 0.8)
-			tk.pixel (x0 + 2) % 32, y + 3, logEnd
-			tk.pixel (x0 + 2) % 32, y + 4, ring
-			tk.pixel (x0 + 6) % 32, y + 3, tk.shade(bark, 1.1)
-			tk.pixel (x0 + 7) % 32, y + 3, tk.shade(bark, 1.1)
-			tk.pixel (x0 + 11) % 32, y + 4, tk.shade(bark, 1.1)
-		end for
-	end for
-	// snow on top
-	for p in [[4, 1], [20, 9], [12, 17], [26, 25]]
-		tk.rect p[0], p[1], 4, 1, snowShade
-		tk.rect p[0] + 1, p[1], 2, 1, snow
-	end for
-end function
-pile.face = function(x, y)
-	// a row of log ends, 8 px apart
-	lx = x % 8 - 3.5
-	ly = y - 3.5
-	d = lx * lx + ly * ly
-	if y == 0 then return tk.shade(bark, 0.9)
-	if d <= 4 then
-		if d <= 1 then return ring
-		return logEnd
-	end if
-	if d <= 9 then return tk.shade(bark, 1.15)   // bark rim
-	return tk.shade(bark, 0.4)
-end function
-pile.leftSide = function(x, y)
-	if y % 8 == 0 then return tk.shade(bark, 0.5)
-	return tk.shade(wood, 0.85)
-end function
-pile.rightSide = function(x, y)
-	if y % 8 == 0 then return tk.shade(bark, 0.3)
-	return tk.shade(wood, 0.45)
-end function
-pile.drawCap = function
-	for h in [0, 16]
-		tk.rect h, 0, 16, 2, snow
-		tk.rect h, 2, 16, 1, snowShade
-		tk.rect h + 4, 2, 5, 1, snow
-	end for
-end function
-tk.wallPieces tk.BREAKABLE_ROW, pile
+tk.crackedWalls
 
 tk.shadows [5, 5, 25, 120]
 

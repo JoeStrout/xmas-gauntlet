@@ -145,6 +145,15 @@ save "spark", synth(0.25, function(t, u); return noise * (0.5 + 0.5 * square(t *
 // trap: a heavy clunk, then stone grinding away
 s16 = Sweep.make(90, 40, @saw)
 save "trap", synth(0.7, function(t, u); return (u < 0.08) * square(t * 60) * 0.8 + s16.sample(u) * 0.35 * (u >= 0.08) + noise * 0.35 * (u >= 0.08) * (0.6 + 0.4 * sin(t * 2 * pi * 13)); end function, 0.6)
+// Jack Frost: an icy crackle while he drains someone; a glassy clink when
+// something glances off him; a shatter when magic destroys him; and a
+// falling shimmer when he's had his fill and melts away.
+save "frostDrain", synth(0.25, function(t, u); return sin(t * 2 * pi * (2200 + 400 * sin(t * 90))) * 0.4 + noise * 0.4 * (rnd < 0.3); end function, 0.4)
+save "frostClink", synth(0.15, function(t, u); return (sin(t * 2 * pi * 3100) * 0.6 + sin(t * 2 * pi * 4650) * 0.4) * (1 - u) ^ 2; end function, 0.5)
+s17 = Sweep.make(2600, 500, @tri)
+save "frostShatter", synth(0.7, function(t, u); return noise * (1 - u) * 0.6 * (rnd < 0.5) + s17.sample(u) * 0.35 + sin(t * 2 * pi * 3700) * 0.25 * (1 - u); end function, 0.6)
+s18 = Sweep.make(1600, 350, @tri)
+save "frostGone", synth(0.6, function(t, u); return s18.sample(u) * (0.5 + 0.5 * sin(t * 2 * pi * 22)) * 0.6 + noise * 0.15 * (1 - u); end function, 0.5)
 save "exit", notes([[392, 0.08], [523, 0.08], [659, 0.08], [784, 0.08], [1047, 0.3]], @square)
 save "join", notes([[1568, 0.1], [1568, 0.1], [1568, 0.25]], @tri)
 save "continue", notes([[523, 0.1], [784, 0.2]], @square)

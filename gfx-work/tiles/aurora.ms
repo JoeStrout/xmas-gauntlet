@@ -189,81 +189,9 @@ end function
 tk.wallPieces tk.WALL_ROW, wall
 
 //----------------------------------------------------------------------
-// Breakable walls: fractured, glowing mint crystal.  The top is broken
-// into shards (a wrapping Voronoi pattern, so it tiles), each shard shaded
-// a bit differently, with dark cracks between them and a glint on each.
+// Breakable walls: the walls above, cracked and chipped (see tilekit).
 
-shardPts = [[4, 5], [15, 2], [26, 7], [9, 15], [21, 14], [30, 21], [3, 25], [14, 26], [24, 29]]
-
-shardAt = function(x, y)
-	best = 9999
-	second = 9999
-	bi = 0
-	for i in shardPts.indexes
-		p = shardPts[i]
-		dx = abs(x - p[0])
-		dx = min(dx, 32 - dx)
-		dy = abs(y - p[1])
-		dy = min(dy, 32 - dy)
-		d = sqrt(dx * dx + dy * dy)
-		if d < best then
-			second = best
-			best = d
-			bi = i
-		else if d < second then
-			second = d
-		end if
-	end for
-	return [bi, second - best]
-end function
-
-shardTop = []   // precomputed colors, 32x32
-for y in range(0, 31)
-	for x in range(0, 31)
-		s = shardAt(x + 0.5, y + 0.5)
-		if s[1] < 1.1 then
-			c = crack
-		else
-			f = 0.78 + 0.4 * tk.hash(s[0], 3, 9)
-			c = tk.shade(tk.mix(mint, turq, tk.hash(s[0], 5, 2) * 0.6), f)
-			// lit lower-left inside each shard, near the crack
-			if s[1] < 2.2 then
-				p = shardPts[s[0]]
-				if x + 0.5 < p[0] or y + 0.5 > p[1] then c = tk.shade(c, 1.2) else c = tk.shade(c, 0.75)
-			end if
-		end if
-		shardTop.push c
-	end for
-end for
-
-pile = new tk.SimpleMaterial
-pile.drawTop = function
-	tk.fillWith function(x, y)
-		return shardTop[y * 32 + x]
-	end function
-	for p in shardPts
-		tk.pixel p[0] - 1, p[1] + 1, [230, 255, 245, 255]   // glints
-	end for
-end function
-pile.face = function(x, y)
-	if y == 0 then return [200, 255, 230, 255]
-	// jagged vertical fractures every 8 px
-	jx = (x + floor(y / 2) * ((floor(x / 8) % 2) * 2 - 1)) % 8
-	if jx == 0 then return crack
-	if y == 4 and x % 16 < 9 then return crack
-	f = 0.7 - y * 0.03
-	if jx == 1 then f += 0.25
-	return tk.shade(tk.mix(mint, turq, (x % 16) / 24), f)
-end function
-pile.leftSide = function(x, y)
-	if y % 8 == 3 then return crack
-	return tk.shade(mint, 0.9)
-end function
-pile.rightSide = function(x, y)
-	if y % 8 == 3 then return crack
-	return mintDark
-end function
-tk.wallPieces tk.BREAKABLE_ROW, pile
+tk.crackedWalls
 
 tk.shadows shadowCol
 

@@ -564,15 +564,59 @@ drawSpider = function(dir, frame, c)
 	end for
 end function
 
+// Jack Frost: an icy imp who floats instead of walking, his robe trailing
+// off into a wisp, with spiky frost for hair and a sparkle of snow about him.
+drawJackFrost = function(dir, frame, c)
+	v = sprites.dirVectors[dir]
+	bob = [0, -1, 1][frame]
+	ice = [235, 248, 255, 255]
+	face = [205, 230, 255, 255]
+	ellipse 16, 29, 6, 2, shadow                            // floating: a small shadow
+	tail = 16 - v[0] * 5
+	tri [8, 15 + bob], [24, 15 + bob], [tail, 28 + bob], c  // robe, trailing off
+	for i in range(0, 3)                                    // icicle fringe
+		x = 10 + i * 4
+		tri [x - 1, 19 + bob], [x + 2, 19 + bob], [x + 0.5, 23 + bob], ice
+	end for
+	ellipse 16, 15 + bob, 8, 4, c                           // shoulders
+	wave = [0, 2, -2][frame]
+	line 9, 15 + bob, 4, 19 + bob + wave, 1, c              // arms, with frosty fingers
+	line 23, 15 + bob, 28, 19 + bob - wave, 1, c
+	circle 4, 19 + bob + wave, 1, ice
+	circle 28, 19 + bob - wave, 1, ice
+	hx = 16 + v[0] * 1.5
+	hy = 9 + bob
+	for k in range(-3, 3)                                   // spiky frost hair
+		a = k * 0.42 - pi / 2
+		tri [hx + cos(a - 0.35) * 4, hy + sin(a - 0.35) * 4], [hx + cos(a + 0.35) * 4, hy + sin(a + 0.35) * 4],
+		  [hx + cos(a) * (11 - abs(k)), hy + sin(a) * (11 - abs(k))], ice
+	end for
+	tri [hx - 4, hy], [hx - 4, hy + 2], [hx - 8, hy - 2], face   // pointed ears
+	tri [hx + 4, hy], [hx + 4, hy + 2], [hx + 8, hy - 2], face
+	circle hx, hy, 5, face
+	if v[1] > -0.5 then
+		ex = hx + v[0] * 2
+		pixel ex - 2, hy - 1, [20, 60, 170, 255]
+		pixel ex + 2, hy - 1, [20, 60, 170, 255]
+		line ex - 2, hy + 2, ex, hy + 3, 1, [60, 110, 190, 255]   // a sly grin
+		line ex, hy + 3, ex + 3, hy + 1, 1, [60, 110, 190, 255]
+	else
+		circle hx, hy, 4, ice                               // back of the head: all frost
+	end if
+	for sp in [[3, 8], [28, 10], [6, 26], [26, 25], [15, 1]]   // twinkling snow
+		if (sp[0] + frame * 7) % 3 == 0 then pixel sp[0], sp[1] + bob, white
+	end for
+end function
+
 enemyDrawers = {"bug":@drawBug, "gremlin":@drawGremlin, "gingerbread":@drawGingerbread,
   "grinch":@drawGrinch, "nutcracker":@drawNutcracker, "snowgoon":@drawSnowGoon,
   "toysoldier":@drawToySoldier, "mutantgoon":@drawMutantGoon, "boomgoon":@drawBoomGoon,
-  "spider":@drawSpider}
+  "spider":@drawSpider, "jackfrost":@drawJackFrost}
 enemyColor = {"bug":[70, 150, 70, 255], "gremlin":[150, 90, 180, 255],
   "gingerbread":[185, 115, 55, 255], "grinch":[120, 185, 50, 255], "nutcracker":[200, 25, 35, 255],
   "snowgoon":[245, 250, 255, 255], "toysoldier":[40, 80, 200, 255],
   "mutantgoon":[210, 240, 190, 255], "boomgoon":[245, 250, 255, 255],
-  "spider":[115, 85, 140, 255]}
+  "spider":[115, 85, 140, 255], "jackfrost":[120, 175, 235, 255]}
 
 for name in sprites.ENEMY_NAMES
 	newSheet name

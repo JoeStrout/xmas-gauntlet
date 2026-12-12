@@ -139,73 +139,9 @@ end function
 tk.wallPieces tk.WALL_ROW, wall
 
 //----------------------------------------------------------------------
-// Breakable walls: stacked toy crates of pale pine, 16 px each, slatted
-// with dark gaps, nailed at the corners, some cracked, a few stencilled
-// with a colored star.
+// Breakable walls: the walls above, cracked and chipped (see tilekit).
 
-crateTone = function(cx, cy)
-	return tk.shade(pine, 0.88 + 0.2 * tk.hash(cx, cy, 21))
-end function
-
-crates = new tk.SimpleMaterial
-crates.drawTop = function
-	tk.rect 0, 0, 32, 32, crateGap
-	for cy in range(0, 1)
-		for cx in range(0, 1)
-			x0 = cx * 16
-			y0 = cy * 16
-			c = crateTone(cx, cy)
-			// frame
-			tk.rect x0 + 1, y0 + 1, 14, 14, tk.shade(c, 0.8)
-			// three slats with gaps
-			for s in range(0, 2)
-				tk.rect x0 + 2, y0 + 2 + s * 4, 12, 3, c
-				tk.rect x0 + 2, y0 + 2 + s * 4, 12, 1, tk.shade(c, 0.88)
-				tk.rect x0 + 2, y0 + 4 + s * 4, 12, 1, tk.shade(c, 1.12)
-			end for
-			tk.rect x0 + 2, y0 + 14, 12, 1, tk.shade(c, 1.12)
-			// corner posts with nails
-			for p in [[1, 1], [13, 1], [1, 13], [13, 13]]
-				tk.rect x0 + p[0], y0 + p[1], 2, 2, tk.shade(c, 0.7)
-				tk.pixel x0 + p[0] + 1, y0 + p[1], nail
-			end for
-		end for
-	end for
-	// cracks
-	tk.line 4, 3, 8, 7, crateGap
-	tk.pixel 9, 8, crateGap
-	tk.line 26, 19, 23, 24, crateGap
-	tk.pixel 22, 25, crateGap
-	// stencilled stars on two crates
-	for p in [[24, 9, [210, 40, 44, 255]], [8, 23, [40, 110, 200, 255]]]
-		tk.rect p[0] - 1, p[1] - 1, 3, 3, p[2]
-		tk.pixel p[0], p[1] - 2, p[2]
-		tk.pixel p[0], p[1] + 2, p[2]
-		tk.pixel p[0] - 2, p[1], p[2]
-		tk.pixel p[0] + 2, p[1], p[2]
-	end for
-end function
-crates.face = function(x, y)
-	px = x % 16
-	c = crateTone(floor(x / 16) % 2, 1)
-	if px == 0 or px == 15 then return crateGap
-	if y == 0 then return tk.shade(c, 1.15)
-	if px == 1 or px == 14 then return tk.shade(c, 0.6)
-	if y == 3 or y == 7 then return tk.shade(crateGap, 1.2)
-	if (px + y) % 9 == 0 then return tk.shade(c, 0.55)   // diagonal brace hint
-	return tk.shade(c, 0.72)
-end function
-crates.leftSide = function(x, y)
-	if y % 16 == 0 or y % 16 == 15 then return crateGap
-	return tk.shade(pine, 0.85)
-end function
-crates.rightSide = function(x, y)
-	if y % 16 == 0 or y % 16 == 15 then return crateGap
-	return tk.shade(pine, 0.45)
-end function
-crates.drawCap = function
-end function
-tk.wallPieces tk.BREAKABLE_ROW, crates
+tk.crackedWalls
 
 tk.shadows shadowCol
 

@@ -147,74 +147,9 @@ end function
 tk.wallPieces tk.WALL_ROW, wall
 
 //----------------------------------------------------------------------
-// Breakable walls: peppermint bark.  White chocolate full of crushed red
-// peppermint, cracked into shards; the face shows the white layer over
-// dark chocolate.
+// Breakable walls: the walls above, cracked and chipped (see tilekit).
 
-// crack polylines; each touches the cell edge at matching points so the
-// top tiles with itself
-cracks = [
-  [[0, 9], [6, 11], [13, 8], [21, 12], [27, 10], [32, 9]],
-  [[0, 24], [8, 22], [17, 26], [25, 23], [32, 24]],
-  [[10, 0], [12, 5], [11, 9]],
-  [[11, 25], [9, 29], [10, 32]],
-  [[21, 12], [24, 17], [25, 23]],
-  [[6, 11], [3, 17], [4, 23]]]
-
-// crushed peppermint in 2x2 chunks, wrapping at the cell edge
-mintAt = function(x, y)
-	h = rnd(floor(x / 2) % 16, floor(y / 2) % 16, 5)
-	if h < 0.09 then return mint
-	if h < 0.14 then return mintPink
-	return null
-end function
-
-piece = new tk.SimpleMaterial
-piece.base = bark
-piece.drawTop = function
-	tk.fillWith function(x, y)
-		c = mintAt(x, y)
-		if c then
-			if (x + y) % 2 then return tk.shade(c, 0.85)
-			return c
-		end if
-		if rnd(x, y, 9) < 0.1 then return tk.shade(bark, 0.96)
-		return bark
-	end function
-	for c in cracks
-		for i in range(0, c.len - 2)
-			a = c[i]
-			b = c[i + 1]
-			// a lit edge below-left of each crack, then the crack itself
-			tk.line a[0] - 1, a[1] + 1, b[0] - 1, b[1] + 1, barkShade
-			tk.line a[0], a[1], b[0], b[1], darkChoc
-		end for
-	end for
-end function
-piece.face = function(x, y)
-	if y == 0 then return [250, 244, 236, 255]
-	if y <= 3 then
-		c = mintAt(x, y + 7)
-		if c then return tk.shade(c, 0.8)
-		return barkShade
-	end if
-	// a jagged boundary between the white layer and the chocolate
-	if y == 4 and (x * 7) % 5 < 2 then return barkShade
-	if (x % 11 == 5) and y >= 4 then return tk.shade(darkChoc, 0.6)   // cracks
-	if y == 7 then return tk.shade(darkChoc, 0.7)
-	return darkChoc
-end function
-piece.leftSide = function(x, y)
-	if mintAt(x + 5, y) then return tk.shade(mint, 0.85)
-	return tk.shade(bark, 0.88)
-end function
-piece.rightSide = function(x, y)
-	if mintAt(x + 9, y) then return tk.shade(mint, 0.5)
-	return tk.shade(bark, 0.55)
-end function
-piece.drawCap = function
-end function
-tk.wallPieces tk.BREAKABLE_ROW, piece
+tk.crackedWalls
 
 tk.shadows shadowCol
 

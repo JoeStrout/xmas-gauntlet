@@ -137,52 +137,9 @@ end function
 tk.wallPieces tk.WALL_ROW, fort
 
 //----------------------------------------------------------------------
-// Breakable walls: stacked snowballs, in rows 8 px apart, each row offset
-// by half a ball; dark gaps between, lit lower-left.
+// Breakable walls: the walls above, cracked and chipped (see tilekit).
 
-ballShade = function(dx, dy, r)
-	// dx, dy from the ball's center; r its radius.  null outside.
-	d = dx * dx + dy * dy
-	if d > r * r then return null
-	s = (dy - dx) / r      // + toward lower left
-	if s > 0.9 then return snow
-	if s > 0.2 then return tk.shade(ball, 1.1)
-	if s < -0.9 then return tk.shade(ball, 0.7)
-	if s < -0.3 then return tk.shade(ball, 0.85)
-	return ball
-end function
-
-stack = new tk.SimpleMaterial
-stack.drawTop = function
-	tk.fillWith function(x, y)
-		row = floor(y / 8)
-		off = (row % 2) * 4
-		cx = floor(((x - off + 32) % 32) / 8) * 8 + 3.5 + off
-		dx = ((x - cx + 48) % 32) - 16
-		c = ballShade(dx, (y % 8) - 3.5, 4)
-		if c == null then return ballGap
-		return c
-	end function
-	// a couple of cracks: these balls are loosely packed
-	tk.line 9, 2, 11, 4, tk.shade(ball, 0.6)
-	tk.line 25, 18, 27, 19, tk.shade(ball, 0.6)
-end function
-stack.face = function(x, y)
-	if y == 0 then return ballGap
-	dx = (x % 8) - 3.5
-	c = ballShade(dx, y - 4, 4)
-	if c == null then return tk.shade(ballGap, 0.7)
-	return tk.shade(c, 0.78)
-end function
-stack.leftSide = function(x, y)
-	if y % 8 == 0 then return ballGap
-	return tk.shade(ball, 1.05)
-end function
-stack.rightSide = function(x, y)
-	if y % 8 == 0 then return tk.shade(ballGap, 0.7)
-	return tk.shade(ball, 0.6)
-end function
-tk.wallPieces tk.BREAKABLE_ROW, stack
+tk.crackedWalls
 
 tk.shadows shadowCol
 

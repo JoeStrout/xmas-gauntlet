@@ -1013,6 +1013,58 @@ checkGrid = function(g, frame)
 	end for
 end function
 
+// Jack Frost: shots and fighting glance off; next to a hero he drains
+// exactly FROST_DRAIN_TOTAL (ignoring armor) and melts away; magic of
+// any power destroys him, for the first FROST_POINTS score.
+frostTest = function(g)
+	T = config.TILE
+	lv = g.level
+	hero = null
+	for p in g.players
+		if p.state == "alive" and hero == null then hero = p
+	end for
+	if hero == null then return
+	saveE = g.enemies
+	asideStates = {}
+	for q in g.players
+		if q != hero then
+			asideStates[q.heroIndex] = q.state
+			q.state = "exited"
+		end if
+	end for
+	g.enemies = []
+	spot = lv.openSpotNear(hero.x + 2 * T, hero.y, @g.spotIsFree)
+	jf = (new actors.JackFrost).init(spot[0], spot[1]).setLevel(1)
+	jf.claimCells
+	g.enemies.push jf
+	jf.hit 100, hero
+	hero.melee jf
+	if jf.dead then fail 6495, "Jack Frost died from a shot or melee"
+	hero.health = 1000
+	for i in range(1, 900)
+		jf.update 1/60
+		if jf.dead then break
+	end for
+	lost = 1000 - hero.health
+	print "  frost test: drained " + round(lost, 1) + " from " + hero.hero.name + " in " + round(i / 60, 2) + " s; gone: " + jf.dead
+	if not jf.dead or abs(lost - config.FROST_DRAIN_TOTAL) > 0.01 then fail 6495, "Jack Frost didn't drain " + config.FROST_DRAIN_TOTAL + " and melt"
+	// magic, even the weakest, destroys him
+	g.enemies = []
+	spot = lv.openSpotNear(hero.x + 3 * T, hero.y, @g.spotIsFree)
+	jf = (new actors.JackFrost).init(spot[0], spot[1]).setLevel(1)
+	jf.claimCells
+	g.enemies.push jf
+	score = hero.score
+	actors.frostKills = 0
+	actors.magicBlast 1, hero
+	print "  frost test: power-1 magic: dead " + jf.dead + ", score +" + (hero.score - score)
+	if not jf.dead or hero.score - score != config.FROST_POINTS[0] then fail 6495, "magic didn't destroy Jack Frost for points"
+	g.enemies = saveE
+	for q in g.players
+		if asideStates.hasIndex(q.heroIndex) then q.state = asideStates[q.heroIndex]
+	end for
+end function
+
 fail = function(frame, msg)
 	globals.violations += 1
 	if violations <= 10 then print "  GRID VIOLATION at frame " + frame + ": " + msg
@@ -1071,6 +1123,7 @@ globals.testDriver = function(frame)
 	if frame == 6480 and g.state == "playing" then burstTest g
 	if frame == 6485 and g.state == "playing" then trapTest g
 	if frame == 6490 and g.state == "playing" then meleeTest g
+	if frame == 6495 and g.state == "playing" then frostTest g
 	if frame == 6500 and g.state == "playing" then stressTest g
 	if frame == 900 and g.players then
 		g.players[0].potions = 3

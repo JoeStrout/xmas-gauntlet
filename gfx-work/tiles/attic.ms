@@ -202,74 +202,9 @@ end function
 tk.wallPieces tk.WALL_ROW, wall
 
 //----------------------------------------------------------------------
-// Breakable walls: stacks of old cardboard boxes, 16 px each from above,
-// creased and taped, one of them open and full of dusty ornaments.
+// Breakable walls: the walls above, cracked and chipped (see tilekit).
 
-boxes = new tk.SimpleMaterial
-boxes.base = card
-boxes.drawTop = function
-	for by in [0, 16]
-		for bx in [0, 16]
-			f = 0.92 + 0.14 * tk.hash(bx, by, 41)
-			c = tk.shade(card, f)
-			tk.rect bx, by, 16, 16, tk.shade(cardDark, 0.7)
-			tk.rect bx + 1, by + 1, 14, 14, c
-			tk.rect bx + 1, by + 14, 14, 1, tk.shade(c, 0.8)   // shaded lower lip
-			tk.rect bx + 14, by + 1, 1, 14, tk.shade(c, 0.85)
-			tk.rect bx + 1, by + 1, 1, 13, tk.shade(c, 1.1)
-			if bx == 16 and by == 0 then
-				// open box: flaps folded out, ornaments inside
-				tk.rect bx + 3, by + 3, 10, 10, tk.shade(cardDark, 0.5)
-				orn = [[150, 40, 44, 255], [60, 110, 70, 255], [180, 150, 70, 255], [80, 90, 150, 255]]
-				pos = [[5, 5], [9, 5], [5, 9], [9, 9]]
-				for i in range(0, 3)
-					p = pos[i]
-					o = tk.mix(orn[i], dust, 0.25)
-					tk.rect bx + p[0], by + p[1], 3, 3, o
-					tk.pixel bx + p[0], by + p[1] + 2, tk.shade(o, 1.35)
-					tk.pixel bx + p[0] + 2, by + p[1], tk.shade(o, 0.6)
-				end for
-				tk.pixel bx + 6, by + 4, tape
-				continue
-			end if
-			// flaps meeting in a crease, with a strip of old tape
-			if (bx + by) % 32 == 0 then
-				tk.rect bx + 7, by + 2, 2, 12, tape
-				tk.rect bx + 8, by + 2, 1, 12, tk.shade(tape, 0.85)
-				tk.rect bx + 8, by + 9, 1, 3, tk.shade(cardDark, 0.9)   // torn
-			else
-				tk.rect bx + 2, by + 7, 12, 1, tk.shade(c, 0.7)
-				tk.rect bx + 2, by + 8, 12, 1, tk.shade(c, 1.08)
-				tk.rect bx + 3, by + 3, 4, 2, label   // a faded label
-				tk.rect bx + 4, by + 3, 2, 1, tk.shade(label, 0.7)
-			end if
-			// a crumpled corner
-			tk.pixel bx + 13, by + 13, tk.shade(cardDark, 0.8)
-			tk.pixel bx + 12, by + 13, tk.shade(c, 0.75)
-		end for
-	end for
-end function
-boxes.face = function(x, y)
-	sx = x % 16
-	if sx == 0 or sx == 15 then return tk.shade(cardDark, 0.6)
-	if y == 0 then return tk.shade(card, 1.15)
-	if y == 7 then return tk.shade(cardDark, 0.55)
-	if sx >= 5 and sx <= 10 and y >= 2 and y <= 4 then   // label, scrawled
-		if y == 3 and sx % 2 == 0 and sx < 10 then return tk.shade(cardDark, 0.7)
-		return tk.shade(label, 0.85)
-	end if
-	if y == 5 and (sx < 4 or sx > 11) then return tk.shade(card, 0.55)   // dent
-	return tk.shade(card, 0.68)
-end function
-boxes.leftSide = function(x, y)
-	if y % 16 == 0 or y % 16 == 15 then return tk.shade(cardDark, 0.6)
-	return tk.shade(card, 0.88)
-end function
-boxes.rightSide = function(x, y)
-	if y % 16 == 0 or y % 16 == 15 then return tk.shade(cardDark, 0.4)
-	return tk.shade(card, 0.45)
-end function
-tk.wallPieces tk.BREAKABLE_ROW, boxes
+tk.crackedWalls
 
 tk.shadows shadowCol
 

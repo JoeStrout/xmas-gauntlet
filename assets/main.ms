@@ -7,6 +7,8 @@
 //   --level N      start the game on level N
 //   --theme NAME   draw every level in this theme (see sprites.THEME_NAMES)
 
+raylib.SetTraceLogLevel raylib.LOG_ERROR   // (raylib's INFO messages are too chatty)
+
 import "util"
 import "config"
 import "sprites"
@@ -464,6 +466,7 @@ drawWorld = function
 			if game.inView(a.x, a.y, m) then a.draw
 		end for
 	end for
+	actors.drawBeams
 	for fx in game.effects
 		fx.draw
 	end for

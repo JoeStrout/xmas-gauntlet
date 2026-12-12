@@ -116,75 +116,9 @@ end function
 tk.wallPieces tk.WALL_ROW, wall
 
 //----------------------------------------------------------------------
-// Breakable walls: stacked, sugared gumdrops in assorted colors, on a
-// staggered 8 px grid.
+// Breakable walls: the walls above, cracked and chipped (see tilekit).
 
-gumMask = [
-  "........",
-  "..####..",
-  ".######.",
-  ".######.",
-  ".######.",
-  ".######.",
-  "..####..",
-  "........"]
-
-gumTop = function(x, y)
-	row = floor(y / 8)
-	xx = (x + (row % 2) * 4) % 32
-	col = floor(xx / 8)
-	lx = xx % 8
-	ly = y % 8
-	if gumMask[ly][lx] != "#" then return gumBg
-	base = gumColors[(col * 3 + row * 2) % gumColors.len]
-	f = 1.0
-	if lx <= 2 and ly >= 4 then f = 1.2         // lit lower left
-	if lx >= 5 and ly <= 2 then f = 0.7         // shaded upper right
-	if ly == 6 or (lx == 1 and ly >= 2) then f = 1.05
-	if ly == 1 or lx == 6 then f = 0.7
-	c = tk.shade(base, f)
-	if lx == 2 and ly == 4 then c = tk.mix(base, [255, 255, 255, 255], 0.6)
-	// sugar crystals
-	if tk.hash(x, y, 7) < 0.12 then c = tk.mix(c, [255, 255, 255, 255], 0.45)
-	return c
-end function
-
-pile = new tk.SimpleMaterial
-pile.drawTop = function
-	tk.fillWith @gumTop
-end function
-pile.face = function(x, y)
-	// a row of gumdrops seen from the side: domes 8 px wide
-	col = floor(x / 8)
-	lx = x % 8
-	base = gumColors[(col * 3 + 1) % gumColors.len]
-	inDome = false
-	if y == 1 then inDome = lx >= 3 and lx <= 4
-	if y == 2 then inDome = lx >= 2 and lx <= 5
-	if y >= 3 and y <= 6 then inDome = lx >= 1 and lx <= 6
-	if not inDome then
-		if y == 7 then return tk.shade(gumBg, 0.7)
-		return gumBg
-	end if
-	f = 0.72
-	if lx <= 2 then f = 0.85
-	if lx == 6 then f = 0.55
-	if y == 6 then f *= 0.8
-	c = tk.shade(base, f)
-	if (lx == 2 and y == 3) then c = tk.mix(base, [255, 255, 255, 255], 0.5)
-	return c
-end function
-pile.leftSide = function(x, y)
-	if y % 8 == 0 or y % 8 == 7 then return gumBg
-	c = gumColors[(floor(y / 8) * 2 + 3) % gumColors.len]
-	return tk.shade(c, 0.85)
-end function
-pile.rightSide = function(x, y)
-	if y % 8 == 0 or y % 8 == 7 then return tk.shade(gumBg, 0.7)
-	c = gumColors[(floor(y / 8) * 2 + 1) % gumColors.len]
-	return tk.shade(c, 0.42)
-end function
-tk.wallPieces tk.BREAKABLE_ROW, pile
+tk.crackedWalls
 
 tk.shadows shadowCol
 

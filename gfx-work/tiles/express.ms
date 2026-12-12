@@ -135,64 +135,9 @@ end function
 tk.wallPieces tk.WALL_ROW, carriage
 
 //----------------------------------------------------------------------
-// Breakable walls: stacked luggage.  Suitcases 16 x 8, in a running bond,
-// in assorted leathers, with straps and brass clasps; the face shows their
-// ends with handles.
+// Breakable walls: the walls above, cracked and chipped (see tilekit).
 
-cases = [[176, 128, 74, 255], [118, 70, 42, 255], [130, 44, 40, 255], [196, 176, 130, 255], [150, 100, 58, 255], [96, 62, 46, 255]]
-caseColor = function(k, row)
-	return cases[floor(tk.hash(k, row, 21) * cases.len)]
-end function
-
-luggage = new tk.SimpleMaterial
-luggage.drawTop = function
-	tk.rect 0, 0, 32, 32, [22, 16, 14, 255]
-	for row in range(0, 3)
-		y = row * 8
-		off = (row % 2) * 8
-		for k in range(0, 1)
-			x0 = off + k * 16
-			c = caseColor(k, row)
-			for xx in range(x0 + 1, x0 + 15)
-				px = xx % 32
-				lx = xx - x0
-				tk.rect px, y + 1, 1, 6, c
-				tk.pixel px, y + 6, tk.shade(c, 1.2)    // lit lower edge
-				tk.pixel px, y + 1, tk.shade(c, 0.75)
-				if lx == 4 or lx == 11 then tk.rect px, y + 1, 1, 6, tk.shade(c, 0.6)   // straps
-			end for
-			tk.pixel (x0 + 1) % 32, y + 3, tk.shade(c, 1.15)
-			// clasp
-			tk.rect (x0 + 7) % 32, y + 1, 2, 1, gold
-			tk.pixel (x0 + 7) % 32, y + 2, goldDark
-		end for
-	end for
-	// a split seam and a scuff, to look worn and breakable
-	tk.line 20, 9, 23, 12, [30, 20, 16, 255]
-	tk.line 3, 26, 6, 28, [30, 20, 16, 255]
-end function
-luggage.face = function(x, y)
-	sx = x % 16
-	c = caseColor(floor(x / 16), 9)
-	if sx == 0 or y == 7 then return [22, 16, 14, 255]
-	if y == 0 then return tk.shade(c, 1.15)
-	if y == 2 and sx >= 6 and sx <= 9 then return gold      // handle
-	if y == 3 and (sx == 6 or sx == 9) then return goldDark
-	if sx == 3 or sx == 12 then return tk.shade(c, 0.45)    // straps
-	if y == 1 then return tk.shade(c, 0.85)
-	return tk.shade(c, 0.65)
-end function
-luggage.leftSide = function(x, y)
-	if y % 8 == 0 then return [22, 16, 14, 255]
-	return tk.shade(caseColor(0, floor(y / 8)), 0.9)
-end function
-luggage.rightSide = function(x, y)
-	if y % 8 == 0 then return [14, 10, 10, 255]
-	return tk.shade(caseColor(1, floor(y / 8)), 0.45)
-end function
-luggage.drawCap = function
-end function
-tk.wallPieces tk.BREAKABLE_ROW, luggage
+tk.crackedWalls
 
 tk.shadows shadowCol
 

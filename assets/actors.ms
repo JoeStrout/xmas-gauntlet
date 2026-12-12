@@ -180,6 +180,7 @@ Player.teleTime = 0
 Player.teleArrived = false
 Player.teleDest = null
 Player.stuck = false      // caught in a spiderweb?
+Player.chill = 0          // time left to show the icy tint (Jack Frost)
 
 makePlayer = function(heroIndex, x, y)
 	p = (new Player).init(x, y)
@@ -207,6 +208,7 @@ Player.update = function(dt)
 	if self.state != "alive" then return
 
 	self.hurtFlash -= dt
+	self.chill -= dt
 	self.attackPose -= dt
 	self.fireCooldown -= dt
 	self.meleeCooldown -= dt
@@ -476,6 +478,13 @@ Player.takeDamage = function(amount)
 	self.hurtFlash = 0.12
 end function
 
+// Lose health to Jack Frost: armor doesn't help.
+Player.drain = function(amount)
+	if self.state != "alive" then return
+	self.health -= amount
+	self.chill = 0.15
+end function
+
 Player.die = function
 	self.releaseCells
 	self.health = 0
@@ -532,6 +541,7 @@ Player.draw = function
 	end if
 	tint = null
 	if self.hurtFlash > 0 then tint = [255, 160, 160, 255]
+	if self.chill > 0 then tint = [140, 200, 255, 255]
 	sprites.draw self.hero.sprite, col, self.dir, self.x, self.y - sprites.CHAR_FOOT_OFFSET, tint
 end function
 
@@ -671,6 +681,11 @@ Enemy.hit = function(damage, attacker)
 	if attacker then attacker.score += self.points * pointsLevel
 	addPoof self.x, self.y
 	audio.playAt "enemyDie", self.x, 0.5
+end function
+
+// Magic: knock `levels` levels off (see magicBlast).
+Enemy.magicHit = function(levels, user)
+	knockLevels self, levels, user
 end function
 
 Enemy.draw = function
@@ -1012,6 +1027,147 @@ ExplodingSnowGoon.draw = function
 	tint = raylib.WHITE
 	if floor(self.fuse * 16) % 2 then tint = [255, 120, 90, 255]
 	sprites.drawScaled self.sprite, col, self.dir, self.x, self.y - sprites.CHAR_FOOT_OFFSET, 1 + f * 0.25, tint
+end function
+
+// Jack Frost: Gauntlet's Death.  He can't be hurt by shots, fighting, or
+// blasts; only magic destroys him, for a big (and varying) score.  He
+// drifts toward the nearest player, and while he's touching one he drains
+// their health (ignoring armor), until he has taken FROST_DRAIN_TOTAL in
+// all; then he melts away into the air.  Run, or use a potion.
+JackFrost = new Enemy
+JackFrost.sprite = "jackfrost"
+JackFrost.speed = 80
+JackFrost.damage = 0
+JackFrost.points = 0
+JackFrost.animRate = 6
+JackFrost.drained = 0         // health taken so far
+JackFrost.chillSound = 0      // time until the drain sound may play again
+
+JackFrost.level = function
+	return 1
+end function
+
+JackFrost.victim = null       // the one hero he's draining (or null)
+
+// He drains one hero at a time: once he has a victim, he stays on them
+// until they get away (or fall), even if another hero comes closer.
+JackFrost.update = function(dt)
+	self.chillSound -= dt
+	target = self.victim
+	if target != null and (target.state != "alive" or not self.against(target)) then target = null
+	if target == null then
+		target = game.nearestPlayer(self.x, self.y)
+		if target and not self.against(target) then target = null
+	end if
+	self.victim = target
+	if target then
+		self.phase += dt
+		self.faceToward sprites.dirIndex(target.x - self.x, target.y - self.y), dt
+		amount = min(config.FROST_DRAIN_RATE * dt, config.FROST_DRAIN_TOTAL - self.drained)
+		target.drain amount
+		self.drained += amount
+		if self.chillSound <= 0 then
+			audio.playAt "frostDrain", self.x, 0.6
+			self.chillSound = 0.3
+		end if
+		if self.drained >= config.FROST_DRAIN_TOTAL then self.vanish
+		return
+	end if
+	super.update dt
+end function
+
+// Shots, fighting, and blasts just glance off.
+JackFrost.hit = function(damage, attacker)
+	audio.playAt "frostClink", self.x, 0.5
+end function
+
+// Magic (of any power) destroys him.  Points cycle through FROST_POINTS.
+JackFrost.magicHit = function(levels, user)
+	if self.dead then return
+	self.dead = true
+	self.victim = null
+	self.releaseCells
+	pts = config.FROST_POINTS[outer.frostKills % config.FROST_POINTS.len]
+	outer.frostKills += 1
+	if user then user.score += pts
+	addSnowPuff self.x, self.y - sprites.CHAR_FOOT_OFFSET, false
+	addFloatText self.x, self.y - 16, str(pts), [180, 230, 255, 255]
+	audio.playAt "frostShatter", self.x
+end function
+
+// Had his fill: melt away (no points for anyone).
+JackFrost.vanish = function
+	self.dead = true
+	self.victim = null
+	self.releaseCells
+	addSnowPuff self.x, self.y - sprites.CHAR_FOOT_OFFSET, false
+	audio.playAt "frostGone", self.x
+end function
+
+JackFrost.draw = function
+	col = floor(self.phase * self.animRate) % sprites.ENEMY_WALK_FRAMES
+	a = 215 + 40 * sin(self.phase * 5)    // a faint icy shimmer
+	sprites.draw self.sprite, col, self.dir, self.x, self.y - sprites.CHAR_FOOT_OFFSET, [255, 255, 255, a]
+end function
+
+frostKills = 0    // Jack Frosts destroyed by magic so far (picks the points)
+
+// The freezing beam Jack Frost casts on his victim: a translucent wedge of
+// frost that widens and fades away from him, with ice motes drifting down
+// it.  Drawn over the characters (see main.ms drawWorld).
+FROST_BEAM_WIDTH = 30     // across, at the far end (world units)
+FROST_BEAM_BANDS = 8      // steps in the fade
+JackFrost.drawBeam = function
+	v = self.victim
+	if v == null or self.dead then return
+	t = raylib.GetTime
+	ax = self.x
+	ay = self.y - sprites.CHAR_FOOT_OFFSET - 2
+	bx = v.x
+	by = v.y - sprites.CHAR_FOOT_OFFSET
+	dx = bx - ax
+	dy = by - ay
+	dist = sqrt(dx * dx + dy * dy)
+	if dist < 1 then return
+	ux = dx / dist
+	uy = dy / dist
+	ax += ux * 6           // start at his outstretched hand
+	ay += uy * 6
+	len = dist + 10        // reach a little past the victim's middle
+	px = -uy               // across the beam
+	py = ux
+	flicker = 0.85 + 0.15 * sin(t * 23)
+	halfW = FROST_BEAM_WIDTH / 2 * (0.9 + 0.1 * sin(t * 9))
+	n = FROST_BEAM_BANDS
+	for k in range(0, n - 1)
+		f0 = k / n
+		f1 = (k + 1) / n
+		w0 = 1 + (halfW - 1) * f0
+		w1 = 1 + (halfW - 1) * f1
+		x0 = ax + ux * len * f0
+		y0 = ay + uy * len * f0
+		x1 = ax + ux * len * f1
+		y1 = ay + uy * len * f1
+		a = 170 * (1 - 0.85 * (f0 + f1) / 2) * flicker
+		c = [110, 170, 255, a]
+		raylib.DrawTriangle [x0 + px * w0, y0 + py * w0], [x1 + px * w1, y1 + py * w1], [x1 - px * w1, y1 - py * w1], c
+		raylib.DrawTriangle [x0 + px * w0, y0 + py * w0], [x1 - px * w1, y1 - py * w1], [x0 - px * w0, y0 - py * w0], c
+	end for
+	// ice motes riding the beam toward the victim
+	for i in range(0, 4)
+		f = (t * 1.6 + i / 5) % 1
+		off = sin(i * 2.3 + t * 3) * halfW * f * 0.7
+		raylib.DrawCircle ax + ux * len * f + px * off, ay + uy * len * f + py * off, 1.2, [255, 255, 255, 230 * (1 - f)]
+	end for
+end function
+
+// Draw every Jack Frost's beam (over the characters).
+drawBeams = function
+	raylib.BeginBlendMode raylib.BLEND_ADDITIVE    // (so it glows, even on dark floors)
+	for e in game.enemies
+		if e isa JackFrost and game.inView(e.x, e.y, T) then e.drawBeam
+	end for
+	raylib.EndBlendMode
 end function
 
 //======================================================================
@@ -1401,7 +1557,7 @@ magicBlast = function(power, user)
 	for e in game.enemies
 		if e.dead or not game.inView(e.x, e.y, 0) then continue
 		addSparkle e.x, e.y
-		knockLevels e, monsterLevels, user
+		e.magicHit monsterLevels, user
 	end for
 	for g in game.generators
 		if g.dead or not game.inView(g.x, g.y, 0) then continue
@@ -1530,7 +1686,7 @@ kinds = {"Bug":Bug, "Gremlin":Gremlin, "Gingerbread":Gingerbread, "Grinch":Grinc
   "SnowPile":SnowPile, "ToyFort":ToyFort, "MutantSnowGoon":MutantSnowGoon,
   "ExplodingSnowGoon":ExplodingSnowGoon, "MutantSnowPile":MutantSnowPile,
   "HazardSnowPile":HazardSnowPile, "Spider":Spider, "SpiderNest":SpiderNest,
-  "TangledLights":TangledLights, "Food":Food, "Treasure":Treasure,
+  "TangledLights":TangledLights, "JackFrost":JackFrost, "Food":Food, "Treasure":Treasure,
   "Key":Key, "Potion":Potion}
 
 // Make the object for a level spawn point, and add it to the right list.

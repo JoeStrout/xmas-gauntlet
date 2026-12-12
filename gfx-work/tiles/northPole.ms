@@ -157,86 +157,9 @@ end function
 tk.wallPieces tk.WALL_ROW, wall
 
 //----------------------------------------------------------------------
-// Breakable walls: stacked giant gift boxes, 16 px each, with ribbons.
+// Breakable walls: the walls above, cracked and chipped (see tilekit).
 
-// [paper, ribbon] per box; boxes at (col, row) in the 2x2 top layout
-papers = [
-  [[40, 72, 176, 255], [215, 220, 235, 255]],    // royal blue, silver ribbon
-  [[28, 120, 70, 255], [240, 200, 70, 255]],     // emerald, gold ribbon
-  [[200, 150, 40, 255], [60, 90, 200, 255]],     // gold foil, blue ribbon
-  [[112, 48, 150, 255], [240, 200, 70, 255]]]    // purple, gold ribbon
-boxLine = [24, 14, 30, 255]
-
-boxAt = function(bx, by)   // bx, by: 0 or 1
-	return papers[bx + by * 2]
-end function
-
-gift = new tk.SimpleMaterial
-gift.drawTop = function
-	for by in [0, 1]
-		for bx in [0, 1]
-			pr = boxAt(bx, by)
-			p = pr[0]
-			rb = pr[1]
-			x0 = bx * 16
-			y0 = by * 16
-			tk.rect x0, y0, 16, 16, boxLine
-			tk.rect x0 + 1, y0 + 1, 14, 14, p
-			// paper pattern: small diagonal dots
-			for yy in range(2, 13, 4)
-				for xx in range(2, 13, 4)
-					tk.pixel x0 + xx + (yy / 4 % 2) * 2, y0 + yy, tk.shade(p, 1.3)
-				end for
-			end for
-			// lit lower-left, shaded upper-right edges of the lid
-			tk.rect x0 + 1, y0 + 14, 14, 1, tk.shade(p, 1.25)
-			tk.rect x0 + 1, y0 + 1, 1, 14, tk.shade(p, 1.15)
-			tk.rect x0 + 1, y0 + 1, 14, 1, tk.shade(p, 0.7)
-			tk.rect x0 + 14, y0 + 1, 1, 14, tk.shade(p, 0.7)
-			// ribbon cross
-			tk.rect x0 + 7, y0 + 1, 2, 14, rb
-			tk.rect x0 + 1, y0 + 7, 14, 2, rb
-			tk.rect x0 + 7, y0 + 1, 1, 14, tk.shade(rb, 1.15)
-			// bow
-			tk.rect x0 + 5, y0 + 5, 2, 2, tk.shade(rb, 0.8)
-			tk.rect x0 + 9, y0 + 5, 2, 2, tk.shade(rb, 0.8)
-			tk.rect x0 + 7, y0 + 7, 2, 2, tk.shade(rb, 1.3)
-		end for
-	end for
-	// a torn corner on one box, to look breakable
-	tk.tri [17, 1], [22, 1], [17, 6], tk.shade(boxAt(1, 0)[0], 0.5)
-	tk.line 22, 1, 17, 6, tk.shade(boxAt(1, 0)[0], 1.4)
-	tk.line 3, 18, 6, 21, boxLine
-	tk.pixel 6, 22, boxLine
-end function
-gift.face = function(x, y)
-	pr = boxAt(floor(x / 16), 1)
-	p = pr[0]
-	rb = pr[1]
-	sx = x % 16
-	if sx == 0 or sx == 15 then return boxLine
-	if y == 7 then return boxLine
-	if sx == 7 or sx == 8 then return tk.shade(rb, 0.75)
-	if y == 0 then return tk.shade(p, 0.9)
-	if (sx + y * 2) % 6 == 0 then return tk.shade(p, 0.8)
-	return tk.shade(p, 0.6)
-end function
-gift.leftSide = function(x, y)
-	p = boxAt(0, floor(y / 16))
-	ly = y % 16
-	if ly == 0 or ly == 15 then return boxLine
-	if ly == 7 or ly == 8 then return tk.shade(p[1], 0.9)
-	return tk.shade(p[0], 0.85)
-end function
-gift.rightSide = function(x, y)
-	p = boxAt(1, floor(y / 16))
-	ly = y % 16
-	if ly == 0 or ly == 15 then return boxLine
-	if ly == 7 or ly == 8 then return tk.shade(p[1], 0.5)
-	return tk.shade(p[0], 0.42)
-end function
-gift.drawCap = null
-tk.wallPieces tk.BREAKABLE_ROW, gift
+tk.crackedWalls
 
 shadowCol = [10, 0, 5, 125]
 tk.shadows shadowCol
