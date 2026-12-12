@@ -1112,6 +1112,66 @@ lightsTest = function(g)
 	hero.controls = saveControls
 end function
 
+// Invisible walls: make the floor tile beside a hero an invisible wall,
+// check that it doesn't look like a wall, then walk the hero into it and
+// check that it stopped them and shimmered.  Then check the shot path.
+invisibleTest = function(g)
+	T = config.TILE
+	lv = g.level
+	hero = null
+	for p in g.players
+		if p.state == "alive" and hero == null then hero = p
+	end for
+	if hero == null then return
+	col = floor(hero.x / T)
+	row = floor(hero.y / T)
+	dir = null
+	for d in [[1,0], [-1,0], [0,1], [0,-1]]
+		c = col + d[0]
+		r = row + d[1]
+		if lv.tile(c, r) != "." or g.occupant(c, r) != null then continue
+		if not g.inView((c + 0.5) * T, (r + 0.5) * T, -T) then continue
+		dir = d
+		break
+	end for
+	if dir == null then
+		print "  invisible wall test: skipped (no open tile beside the hero)"
+		return
+	end if
+	c = col + dir[0]
+	r = row + dir[1]
+	k = dungeon.webKey(c, r)
+	lv.setTile c, r, "#"
+	lv.invisible[k] = 1
+	if not lv.isHiddenWall(c, r) then fail 6498, "a ? wall isn't hidden"
+	if lv.isWallish(c, r) then fail 6498, "a ? wall looks like a wall"
+	if not lv.isWallish(c, r, true) then fail 6498, "a ? wall isn't a wall with seeHidden"
+	saveControls = hero.controls
+	hero.controls = {"stick":dir, "fireDown":false, "firePressed":false, "magicPressed":false}
+	for i in range(1, 40)
+		hero.update 1/60
+	end for
+	hero.controls = saveControls
+	inside = floor(hero.x / T) == c and floor(hero.y / T) == r
+	shimmer = mapGet(lv.wallShimmer, k, 0) > raylib.GetTime
+	print "  invisible wall test: " + hero.hero.name + " walked into a ? wall: stopped " + (not inside) + ", shimmered " + shimmer
+	if inside then fail 6498, "a hero walked into an invisible wall"
+	if not shimmer then fail 6498, "an invisible wall didn't shimmer when bumped"
+	lv.wallShimmer.remove k
+	lv.shimmer col, row   // the hero's own (floor) tile: nothing to shimmer
+	if lv.wallShimmer.len then fail 6498, "a floor tile shimmered"
+	shot = new actors.Shot
+	shot.x = (c + 0.5) * T
+	shot.y = (r + 0.5) * T
+	shot.owner = hero
+	hero.shotsOut += 1
+	shot.update 0
+	if not lv.wallShimmer.hasIndex(k) then fail 6498, "an invisible wall didn't shimmer when shot"
+	lv.wallShimmer.remove k
+	lv.invisible.remove k
+	lv.setTile c, r, "."
+end function
+
 fail = function(frame, msg)
 	globals.violations += 1
 	if violations <= 10 then print "  GRID VIOLATION at frame " + frame + ": " + msg
@@ -1172,6 +1232,7 @@ globals.testDriver = function(frame)
 	if frame == 6490 and g.state == "playing" then meleeTest g
 	if frame == 6495 and g.state == "playing" then frostTest g
 	if frame == 6497 and g.state == "playing" then lightsTest g
+	if frame == 6498 and g.state == "playing" then invisibleTest g
 	if frame == 6500 and g.state == "playing" then stressTest g
 	if frame == 900 and g.players then
 		g.players[0].potions = 3

@@ -12,7 +12,7 @@ The game follows a loose narrative arc: starting in a snowy Christmas village, t
 | 6 | **The Gingerbread Kingdom** (`gingerbread`) | Dance of the Sugar Plum Fairy | Cookie walls, frosting, chocolate tiles | Gingerbread Men, Nutcrackers | Large swarms of weak enemies |
 | 7 | **The Ice Caverns** (`iceCaves`) | Carol of the Bells | Blue crystals, translucent ice, dark frozen floors | Snow Goons, Christmas Spiders | Extensive destructible walls and hidden treasures |
 | 8 | **The Grinch's Lair** (`grinchLair`) | You're a Mean One, Mr. Grinch | Rocky green caverns, stolen decorations, overflowing trash | Grinches, Bugs | Heavily guarded treasure vaults |
-| 9 | **The Haunted Christmas Attic** (`attic`) | God Rest Ye Merry, Gentlemen | Dusty floorboards, cobwebs, old ornaments, abandoned toys | Christmas Spiders, Nutcrackers, Bugs | Dark, claustrophobic rooms; frequent ambushes |
+| 9 | **The Haunted Christmas Attic** (`attic`) | God Rest Ye Merry, Gentlemen | Dusty floorboards, cobwebs, old ornaments, abandoned toys, invisible walls | Christmas Spiders, Nutcrackers, Bugs | Dark, claustrophobic rooms; invisible walls; frequent ambushes |
 | 10 | **The Christmas Express** (`express`) | Sleigh Ride | Railway platforms, tracks, ornate train carriages | Gremlins, Gingerbread Men, Exploding Snow Goons | Long linear sections with dangerous bottlenecks |
 | 11 | **The Aurora Labyrinth** (`aurora`) | Silent Night | Purple and turquoise ice, glowing stars, magical runes | Mutant Snow Goons, Grinches, Gremlins | Extensive teleporter networks; surreal layout |
 | 12 | **The North Pole Citadel** (`northPole`) | Joy to the World | Red velvet, gold trim, marble, enormous Christmas trees | All monster types | Grand finale combining all previous mechanics |

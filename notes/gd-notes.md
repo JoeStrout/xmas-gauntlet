@@ -99,6 +99,8 @@ Health starts at 700 and drains 1 per second. Cookies & milk give +100, and pres
 
 Gauntlet II's force fields are strands of Christmas lights (`*` in a level map), drawn small with thin wires so they don't look like they block movement. Every strand blinks together: dark (safe to cross) for 2 s, flickering in the last half second of that as a warning, then lit for 1.5 s. A player whose center is on a lit strand loses 60 health per second (armor doesn't help). Monsters ignore the lights.
 
+Invisible walls, from Gauntlet II: a `?` in a level map is a single invisible wall, and `;walls: invisible` hides every wall on a level (breakable and trap walls included; doors and generators stay visible). An invisible wall looks like floor and casts no shadow, but it blocks everyone and everything as a wall does. When a player bumps into one or a shot hits one, it shimmers into view as a pale, icy ghost of a wall and fades out over 0.8 s.
+
 ## Still to do / open questions
 
 - High-score entry (initials). For now, scores are saved under the hero's name in `assets/highscores.txt`.

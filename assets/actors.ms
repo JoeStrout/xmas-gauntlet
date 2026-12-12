@@ -253,6 +253,7 @@ Player.update = function(dt)
 		bumped = self.tryMove(dx, dy)
 		if bumped isa Enemy then self.melee bumped
 		if bumped == "wall" then
+			game.level.shimmerBox self.x + dx, self.y + dy, self.body
 			gen = self.generatorInWay(dx, dy)
 			if gen then
 				self.melee gen     // bash generators hand-to-hand, too
@@ -1397,10 +1398,12 @@ Shot.update = function(dt)
 		self.finish
 		return
 	else if t == "%" then
+		lv.shimmer col, row
 		breakWall col, row
 		self.finish
 		return
 	else if dungeon.SOLID.hasIndex(t) then
+		lv.shimmer col, row
 		self.finish
 		return
 	end if
@@ -1460,7 +1463,10 @@ MusketBall.update = function(dt)
 	self.age += dt
 	self.x += self.vx * dt
 	self.y += self.vy * dt
-	if game.level.isSolid(floor(self.x / T), floor(self.y / T)) or not game.inView(self.x, self.y, 0) then
+	col = floor(self.x / T)
+	row = floor(self.y / T)
+	if game.level.isSolid(col, row) then game.level.shimmer col, row
+	if game.level.isSolid(col, row) or not game.inView(self.x, self.y, 0) then
 		self.dead = true
 		return
 	end if

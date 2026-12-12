@@ -67,6 +67,11 @@ LIGHTS_WARN_TIME = 0.5    // ...flickering for the last this-many of them
 LIGHTS_ON_TIME = 1.5      // seconds lit
 LIGHTS_DAMAGE = 60        // health per second lost while standing on a lit strand
 
+// Invisible walls (? in a level map, or every wall on a level with
+// ";walls: invisible"): a wall shimmers into view for a moment when a
+// player bumps into it or a shot hits it.
+INVISIBLE_SHIMMER_TIME = 0.8   // seconds a shimmer takes to fade
+
 WALL_HITS = 3           // shots it takes to knock down a breakable wall
 
 // Gauntlet's safety valve, so a team that wasted its keys can't get stuck:

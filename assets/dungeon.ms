@@ -13,6 +13,9 @@
 //   *  a strand of Christmas lights (Gauntlet II's force field): safe to
 //      walk across while dark, but it shocks players while lit.  Every
 //      strand blinks together (LIGHTS_* in config.ms); monsters don't mind.
+//   ?  invisible wall: acts like a wall, but looks like floor.  It
+//      shimmers into view for a moment when a player bumps into it or a
+//      shot hits it.
 // Every other character is looked up in the legend (defaultLegend below,
 // plus any ";define" lines in the file) to find what to spawn there.
 //
@@ -21,6 +24,8 @@
 //   ;music: jngbell1             (a song in assets/bgm, or a track in assets/music)
 //   ;music: deck 0.9             (a bgm song can have a tempo: 0.9 = 10% slower)
 //   ;theme: workshop             (the look: one of sprites.THEME_NAMES)
+//   ;walls: invisible            (every wall on the level, breakable ones and
+//                                 trap walls included, is invisible like ?)
 //   ;define t = TrashPile 3      (char = kind level)
 //   ;define & = Treasure 1 hidden   (a breakable wall with this hidden inside;
 //                                   revealed when the wall is shot down)
@@ -87,6 +92,9 @@ Level.links = null    // digit -> digit of the pad it sends you to
 Level.webs = null     // webKey(col, row) -> damage the spiderweb there can still take
 Level.webFlash = null // webKey(col, row) -> time (GetTime) until which it flashes
 Level.lights = null   // webKey(col, row) -> 1, for each tile of light strand
+Level.invisible = null // webKey(col, row) -> 1, for each ? (invisible) wall
+Level.wallsInvisible = false  // ";walls: invisible": every wall is invisible
+Level.wallShimmer = null // webKey(col, row) -> time (GetTime) when its shimmer ends
 
 strip = function(s)
 	while s and (s[0] == " " or s[0] == char(9))
@@ -166,6 +174,8 @@ load = function(path)
 	lv.webs = {}
 	lv.webFlash = {}
 	lv.lights = {}
+	lv.invisible = {}
+	lv.wallShimmer = {}
 	lv.trapPlates = {}
 	lv.trapWalls = {}
 	starts = []
@@ -184,6 +194,14 @@ load = function(path)
 					print "Unknown theme '" + th + "' in " + path + " (themes: " + sprites.THEME_NAMES.join(", ") + ")"
 				else
 					lv.theme = th
+				end if
+			end if
+			if line.indexOf(";walls:") == 0 then
+				w = strip(line[7:])
+				if w == "invisible" then
+					lv.wallsInvisible = true
+				else if w != "" and w != "visible" then
+					print "Unknown ;walls: setting '" + w + "' in " + path + " (use invisible)"
 				end if
 			end if
 			if line.indexOf(";define") == 0 then parseDefine line, legend
@@ -223,6 +241,9 @@ load = function(path)
 			else if c == "*" then
 				lv.lights[webKey(col, row)] = 1
 				c = "."
+			else if c == "?" then
+				lv.invisible[webKey(col, row)] = 1
+				c = "#"
 			else if traps.hasIndex(c) then
 				lv.trapPlates[col + "," + row] = c
 				c = "."
@@ -232,7 +253,7 @@ load = function(path)
 			else if "#.DX%".indexOf(c) == null then
 				def = mapGet(legend, c)
 				if def == null then
-					print "Unknown map character '" + c + "' at " + col + "," + row + " in " + path + " (built in: # wall, % breakable wall, D door, X exit, @ start, 0-9 teleporters, ^ = traps, * lights; anything else needs a ;define line)"
+					print "Unknown map character '" + c + "' at " + col + "," + row + " in " + path + " (built in: # wall, % breakable wall, D door, X exit, @ start, 0-9 teleporters, ^ = traps, * lights, ? invisible wall; anything else needs a ;define line)"
 					c = "."
 				else
 					sp = {"kind":def[0], "level":def[1], "x":x, "y":y, "col":col, "row":row}
@@ -549,8 +570,35 @@ end function
 
 WALLISH = {"#":1, "%":1}   // tiles that join up with walls visually
 
-Level.isWallish = function(col, row)
-	return WALLISH.hasIndex(self.tile(col, row))
+// Is (col, row) a wall that can't be seen (a ? wall, or any wall on a
+// ";walls: invisible" level)?
+Level.isHiddenWall = function(col, row)
+	if not WALLISH.hasIndex(self.tile(col, row)) then return false
+	return self.wallsInvisible or self.invisible.hasIndex(webKey(col, row))
+end function
+
+// Does (col, row) look like a wall, so neighboring walls join up with it
+// and it casts a shadow?  Invisible walls don't, unless seeHidden.
+Level.isWallish = function(col, row, seeHidden=false)
+	if not WALLISH.hasIndex(self.tile(col, row)) then return false
+	return seeHidden or not self.isHiddenWall(col, row)
+end function
+
+// Something bumped into or hit the wall at (col, row): if it's
+// invisible, let it shimmer into view for a moment.
+Level.shimmer = function(col, row)
+	if self.isHiddenWall(col, row) then
+		self.wallShimmer[webKey(col, row)] = raylib.GetTime + config.INVISIBLE_SHIMMER_TIME
+	end if
+end function
+
+// Shimmer every invisible wall under a box of half-size h centered at (x, y).
+Level.shimmerBox = function(x, y, h)
+	for row in range(floor((y - h) / T), floor((y + h - 0.001) / T))
+		for col in range(floor((x - h) / T), floor((x + h - 0.001) / T))
+			self.shimmer col, row
+		end for
+	end for
 end function
 
 // Which wall piece (see sprites.WALL_ROW) a quarter of a wall tile comes
@@ -566,16 +614,18 @@ quarterPiece = function(v, h, d)
 end function
 
 // Draw a wall tile (brick or ice) out of four quarter pieces.
-Level.drawWall = function(col, row, x, y, sheetRow, tint=null)
+// (A shimmering invisible wall is drawn with seeHidden, so it joins up
+// with any invisible walls next to it.)
+Level.drawWall = function(col, row, x, y, sheetRow, tint=null, seeHidden=false)
 	sheet = self.sheet
-	n = self.isWallish(col, row - 1)
-	e = self.isWallish(col + 1, row)
-	s = self.isWallish(col, row + 1)
-	w = self.isWallish(col - 1, row)
-	sprites.drawQuarter sheet, quarterPiece(n, w, self.isWallish(col - 1, row - 1)), sheetRow, 0, 0, x, y, tint
-	sprites.drawQuarter sheet, quarterPiece(n, e, self.isWallish(col + 1, row - 1)), sheetRow, 1, 0, x, y, tint
-	sprites.drawQuarter sheet, quarterPiece(s, w, self.isWallish(col - 1, row + 1)), sheetRow, 0, 1, x, y, tint
-	sprites.drawQuarter sheet, quarterPiece(s, e, self.isWallish(col + 1, row + 1)), sheetRow, 1, 1, x, y, tint
+	n = self.isWallish(col, row - 1, seeHidden)
+	e = self.isWallish(col + 1, row, seeHidden)
+	s = self.isWallish(col, row + 1, seeHidden)
+	w = self.isWallish(col - 1, row, seeHidden)
+	sprites.drawQuarter sheet, quarterPiece(n, w, self.isWallish(col - 1, row - 1, seeHidden)), sheetRow, 0, 0, x, y, tint
+	sprites.drawQuarter sheet, quarterPiece(n, e, self.isWallish(col + 1, row - 1, seeHidden)), sheetRow, 1, 0, x, y, tint
+	sprites.drawQuarter sheet, quarterPiece(s, w, self.isWallish(col - 1, row + 1, seeHidden)), sheetRow, 0, 1, x, y, tint
+	sprites.drawQuarter sheet, quarterPiece(s, e, self.isWallish(col + 1, row + 1, seeHidden)), sheetRow, 1, 1, x, y, tint
 end function
 
 // The shadow that walls cast on a non-wall tile (see sprites.SHADOW_ROW).
@@ -614,7 +664,22 @@ Level.draw = function(camX, camY, viewW, viewH)
 		for col in range(c0, c1)
 			t = self.tile(col, row)
 			x = col * T
-			if t == "#" then
+			hidden = WALLISH.hasIndex(t) and self.isHiddenWall(col, row)
+			if hidden then
+				// an invisible wall: draw floor, plus any shimmer
+				sprites.drawAt sheet, (col * 7 + row * 13) % 4, 0, x, y
+				m = self.shadowMask(col, row)
+				if m then sprites.drawAt sheet, m, sprites.SHADOW_ROW, x, y
+				left = mapGet(self.wallShimmer, webKey(col, row), 0) - now
+				if left > 0 then
+					f = left / config.INVISIBLE_SHIMMER_TIME
+					sheetRow = sprites.WALL_ROW
+					if t == "%" then sheetRow = sprites.BREAKABLE_ROW
+					self.drawWall col, row, x, y, sheetRow, [215, 240, 255, 255 * f], true
+					raylib.DrawRectangle x, y, T, T, [220, 240, 255, 110 * f]
+				end if
+				continue
+			else if t == "#" then
 				self.drawWall col, row, x, y, sprites.WALL_ROW
 				continue
 			else if t == "%" then
