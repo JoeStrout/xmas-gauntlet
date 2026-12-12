@@ -9,6 +9,7 @@
 
 # Per-machine save data
 assets/highscores.txt
+assets/difficulty-log.txt
 
 # Claude Code local settings and bookkeeping
 .claude/

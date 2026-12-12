@@ -923,7 +923,14 @@ teleportTest = function(frame, g)
 				q.place spot[0], spot[1]
 			end if
 		end for
-		// clear monsters away from pad 4 (else the hero lands beside it)
+		globals.teleSeen = false
+		keysDown[heroKeys[teleHero.heroIndex].right] = 1
+	end if
+	if teleHero == null then return
+	p = teleHero
+	if frame <= 1876 then
+		// keep monsters away from pad 4 until the hero lands (else they
+		// land beside it; generators nearby keep spawning)
 		p4 = lv.pads["4"]
 		for e in g.enemies
 			if abs(e.x - (p4[0] + 0.5) * T) < 3 * T and abs(e.y - (p4[1] + 0.5) * T) < 3 * T then
@@ -931,11 +938,7 @@ teleportTest = function(frame, g)
 				e.dead = true
 			end if
 		end for
-		globals.teleSeen = false
-		keysDown[heroKeys[teleHero.heroIndex].right] = 1
 	end if
-	if teleHero == null then return
-	p = teleHero
 	if p.state == "teleporting" then globals.teleSeen = true
 	if frame == 1835 then keysDown.remove heroKeys[p.heroIndex].right
 	if frame == 1876 then
@@ -1529,5 +1532,6 @@ end function
 //----------------------------------------------------------------------
 HIGH_SCORE_FILE = file.child(env.TMPDIR, "xmas-gauntlet-test-scores.txt")
 if file.exists(HIGH_SCORE_FILE) then file.delete HIGH_SCORE_FILE
+DIFFICULTY_LOG_FILE = null   // print the difficulty log, but don't save it
 env.MS_IMPORT_PATH = env.MS_IMPORT_PATH + ":" + file.child(file.curdir, "assets")
 run "assets/main.ms"

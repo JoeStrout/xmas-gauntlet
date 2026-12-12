@@ -34,6 +34,15 @@ TREASURE_POINTS = 100   // points for picking up a present
 MAX_ENEMIES = 200       // generators stop spawning at this many enemies
 ACTIVE_MARGIN = 64      // things this far (world units) outside the view still act
 
+// Difficulty.  Tuned so a team loses about one life per level on average
+// (12 shared lives, whatever the number of players).
+ENEMY_DAMAGE_SCALE = 2.5  // multiplies every monster hit on a player (before armor)
+DAMAGE_RAMP = 0.08        // ...and monsters hit this much harder on each later level
+                          //    (level 12 hits 1.88 times as hard as level 1)
+SPAWN_RAMP = 0.05         // generators spawn this much faster on each later level
+DIFFICULTY_LOG = true     // log health, food and damage at the end of each level
+                          //    (to the terminal, and to assets/difficulty-log.txt)
+
 FIRST_LEVEL = 1                 // (or start elsewhere: main.ms --level N)
 THEME = null                    // a theme name here (or main.ms --theme NAME)
                                 // overrides every level's own ;theme

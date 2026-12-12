@@ -44,6 +44,8 @@ parseOptions = function
 end function
 // (the test harness supplies its own HIGH_SCORE_FILE, to keep test scores out)
 if not globals.hasIndex("HIGH_SCORE_FILE") then HIGH_SCORE_FILE = file.child(ASSETS, "highscores.txt")
+// (and the difficulty log: null means print it but don't save it)
+if not globals.hasIndex("DIFFICULTY_LOG_FILE") then DIFFICULTY_LOG_FILE = file.child(ASSETS, "difficulty-log.txt")
 
 //======================================================================
 // Game state
@@ -70,6 +72,7 @@ game.levelTime = 0     // seconds spent on the current level
 game.itPlayer = null   // the hero who is "It" (every monster goes after them), or null
 game.itFrom = null     // who just passed It on (can't be tagged back until clear of It)
 game.highScores = []
+game.stats = {}      // this level's difficulty numbers (see newStats)
 game.occ = []        // occupancy grid: who holds each map cell (or null)
 
 //----------------------------------------------------------------------
@@ -264,12 +267,16 @@ end function
 
 game.startGame = function
 	self.lives = config.START_LIVES
+	if config.DIFFICULTY_LOG then logToFile "--- New game (damage scale " +
+	  config.ENEMY_DAMAGE_SCALE + ", ramp " + config.DAMAGE_RAMP + ", spawn ramp " +
+	  config.SPAWN_RAMP + ") ---"
 	self.players = []
 	self.loadLevel config.FIRST_LEVEL
 	self.setState "playing"
 end function
 
 game.endGame = function
+	self.logLevel "lost"
 	for p in self.players
 		if p.state != "out" then self.playerOut p
 	end for
@@ -277,6 +284,51 @@ game.endGame = function
 	self.setState "gameover"
 	audio.say "gameOver"
 	audio.playMusic config.TITLE_MUSIC
+end function
+
+//----------------------------------------------------------------------
+// Difficulty
+
+// How hard monsters hit on the current level (a multiplier).
+game.damageScale = function
+	return config.ENEMY_DAMAGE_SCALE * (1 + config.DAMAGE_RAMP * (self.levelNum - 1))
+end function
+
+// How much faster than normal generators spawn on the current level.
+game.spawnScale = function
+	return 1 + config.SPAWN_RAMP * (self.levelNum - 1)
+end function
+
+// Health totals for the difficulty log, summed over all players.
+newStats = function
+	return {"damage":0, "food":0, "decay":0, "deaths":0, "kisses":0}
+end function
+
+// Log how the level went (if config.DIFFICULTY_LOG): to the terminal, and
+// appended to DIFFICULTY_LOG_FILE.
+game.logLevel = function(how="cleared")
+	if not config.DIFFICULTY_LOG or not self.level then return
+	st = self.stats
+	line = "Level " + self.levelNum + " " + how + " in " + round(self.levelTime) + "s" +
+	  ": damage " + round(st.damage) + ", food +" + st.food +
+	  ", decay " + round(st.decay) + ", deaths " + st.deaths +
+	  ", kisses " + st.kisses + "; lives left " + self.lives + "; health"
+	for p in self.players
+		h = round(p.health)
+		if p.state == "continue" then h = "dead"
+		line += " " + p.hero.name + " " + h
+	end for
+	print line
+	logToFile line
+end function
+
+logToFile = function(line)
+	if not DIFFICULTY_LOG_FILE then return
+	lines = []
+	if file.exists(DIFFICULTY_LOG_FILE) then lines = file.readLines(DIFFICULTY_LOG_FILE)
+	if not lines isa list then lines = []
+	lines.push line
+	file.writeLines DIFFICULTY_LOG_FILE, lines
 end function
 
 levelPath = function(num)
@@ -295,6 +347,7 @@ game.loadLevel = function(num)
 	self.effects = []
 	self.mistletoes = []
 	self.kissed = {}
+	self.stats = newStats
 	self.flash = 0
 	self.bannerTime = 3
 	self.levelTime = 0
@@ -415,7 +468,10 @@ game.updatePlaying = function(dt)
 	self.updateCamera
 	self.flash = max(0, self.flash - dt * 2)
 	self.bannerTime -= dt
-	if self.allExited then self.loadLevel self.levelNum + 1
+	if self.allExited then
+		self.logLevel
+		self.loadLevel self.levelNum + 1
+	end if
 	if not self.players then self.endGame
 end function
 

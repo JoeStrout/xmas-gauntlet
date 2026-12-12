@@ -5,7 +5,7 @@ The game follows a loose narrative arc: starting in a snowy Christmas village, t
 | # | Level theme (`;theme:` name) | Background music | Environmental graphics | Featured monsters | Special features |
 |---:|---|---|---|---|---|
 | 1 | **Christmas Village** (`village`) | Jingle Bells | Cobblestones, brick cottages, wreaths, snowy rooftops | Bugs, Gremlins | Introductory level; straightforward rooms and corridors |
-| 2 | **Candy Cane Lane** (`candyLane`) | Deck the Halls | Peppermint walls, gumdrops, candy-striped floors | Gingerbread Men, Gremlins | Twisting maze with plentiful food |
+| 2 | **Candy Cane Lane** (`candyLane`) | Deck the Halls | Peppermint walls, gumdrops, candy-striped floors | Gingerbread Men, Gremlins | Twisting maze with more food than most |
 | 3 | **The Enchanted Forest** (`forest`) | O Tannenbaum | Snow-covered evergreens, decorated trees, woodland paths | Christmas Spiders, Grinches | Ambushes, narrow winding passages |
 | 4 | **Snowman Uprising** (`snowmen`) | Frosty the Snowman | Snowbanks, frozen ponds, scattered carrots and hats | All Snow Goon variants | Large open areas with scattered generators |
 | 5 | **Santa's Workshop** (`workshop`) | Up on the Housetop | Wooden floors, workbenches, toys, colorful machinery | Nutcrackers, Gremlins | Numerous trap-triggered doors |
@@ -40,8 +40,8 @@ On levels 3, 8, 11 and 12, `z` (not `c`) marks the level's stronger Grinch Caves
 
 | # | Size | Layout | Mechanics introduced or featured |
 |---:|---|---|---|
-| 1 | 32×32 | Village streets around cottages; start NW, exit SE | Keys and doors (optional cottages), one breakable wall with a hidden present. Bugs and gremlins at level 1 only. Lots of food |
-| 2 | 34×34 | Twisting 2-wide maze; a candy vault with two locked entrances | Plenty of food (14). Gingerbread and gremlins |
+| 1 | 32×32 | Village streets around cottages; start NW, exit SE | Keys and doors (optional cottages), one breakable wall with a hidden present. Bugs and gremlins at level 1 only. Food (4) |
+| 2 | 34×34 | Twisting 2-wide maze; a candy vault with two locked entrances | Plenty of food (6). Gingerbread and gremlins |
 | 3 | 37×37 | Winding forest maze with trees narrowing the paths here and there | First traps: a glade whose four thickets drop open (spiders and grinches) when the plate in the middle is stepped on; a closet of grinches over the exit. First teleporter: a fairy ring to a sealed glade of treasure. Locked woodcutter's hut |
 | 4 | 44×40 | Open snowfield with snowbanks | 17 snow-goon generators of every kind, scattered; igloos; a frozen pond ringed with breakable ice; Jack Frost alone in a locked yard of presents |
 | 5 | 37×37 | 3×3 grid of workshop rooms | Three trap groups open the way room by room (and release closets of nutcrackers and toy soldiers); conveyor belts of lights; Jack Frost in a locked stockroom; a key can buy a shortcut to the exit instead |

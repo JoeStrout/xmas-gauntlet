@@ -238,6 +238,7 @@ Player.update = function(dt)
 	self.fireCooldown -= dt
 	self.meleeCooldown -= dt
 	self.health -= config.HEALTH_DECAY * dt
+	game.stats.decay += config.HEALTH_DECAY * dt
 	self.checkHealthWarnings
 	if self.health <= 0 then
 		self.die
@@ -532,6 +533,7 @@ Player.checkLights = function(dt)
 	if not lv.hasLights(floor(self.x / T), floor(self.y / T)) then return
 	if dungeon.lightsState(game.levelTime) != "on" then return
 	self.health -= config.LIGHTS_DAMAGE * dt   // armor doesn't help
+	game.stats.damage += config.LIGHTS_DAMAGE * dt
 	self.shocked = 0.1
 	if self.zapSound <= 0 then
 		audio.playAt "zap", self.x, 0.6
@@ -539,9 +541,13 @@ Player.checkLights = function(dt)
 	end if
 end function
 
+// A monster's hit (or shot, or blast).  This is where the difficulty
+// settings come in: see game.damageScale.
 Player.takeDamage = function(amount)
 	if self.state != "alive" then return
-	self.health -= amount * (1 - self.hero.armor)
+	amount *= game.damageScale * (1 - self.hero.armor)
+	self.health -= amount
+	game.stats.damage += amount
 	if self.hurtFlash <= 0 then audio.playAt "playerHurt", self.x, 0.6
 	self.hurtFlash = 0.12
 end function
@@ -550,6 +556,7 @@ end function
 Player.drain = function(amount)
 	if self.state != "alive" then return
 	self.health -= amount
+	game.stats.damage += amount
 	self.chill = 0.15
 end function
 
@@ -557,6 +564,7 @@ Player.die = function
 	self.releaseCells
 	if self.isIt then game.clearIt
 	self.health = 0
+	game.stats.deaths += 1
 	addPoof self.x, self.y
 	audio.playAt "playerDie", self.x
 	if game.lives > 0 then
@@ -1296,7 +1304,7 @@ end function
 Generator.update = function(dt)
 	self.timer -= dt
 	if self.timer > 0 then return
-	self.timer = self.interval * (0.6 + rnd * 0.8)
+	self.timer = self.interval * (0.6 + rnd * 0.8) / game.spawnScale
 	want = self.burstSize
 	made = 0
 	// try the neighboring tiles, in random order
@@ -1594,6 +1602,7 @@ Food.shootable = true
 Food.pickUp = function(player)
 	self.dead = true
 	player.health += config.FOOD_HEALTH
+	game.stats.food += config.FOOD_HEALTH
 	addFloatText self.x, self.y - 10, "+" + config.FOOD_HEALTH, [120, 255, 120, 255]
 	audio.playAt "food", self.x
 end function
@@ -1772,6 +1781,7 @@ Mistletoe.kiss = function(p, q)
 	game.kissed[p.heroIndex] = true
 	game.kissed[q.heroIndex] = true
 	game.lives += 1
+	game.stats.kisses += 1
 	x = (p.x + q.x) / 2
 	// over their heads, and over the mistletoe hanging there
 	y = min(min(p.y, q.y) - sprites.CHAR_FOOT_OFFSET - 26, self.y - T / 2 - 2)

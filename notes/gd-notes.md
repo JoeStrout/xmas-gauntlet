@@ -104,6 +104,8 @@ Monsters and generators have levels 1–3. Hit points = level × hpPerLevel, and
 
 Health starts at 700 and drains 1 per second. Cookies & milk give +100, and presents give 100 points.
 
+Difficulty is tuned for the team to lose about one of its 12 shared lives per level on average, whatever the number of players (more players clear levels more easily, so they get no extra lives). Every monster hit is multiplied by `ENEMY_DAMAGE_SCALE` (2.5), plus `DAMAGE_RAMP` (8%) more per level after the first, so level 12 hits 1.88 times as hard as level 1. Generators also spawn `SPAWN_RAMP` (5%) faster per level. Food is scarce: 3–6 cookies per level (49 in all, plus a few hidden in walls). With `DIFFICULTY_LOG` on, the end of each level prints a line of health totals (damage taken, food eaten, health drained, deaths, kisses, lives and health left), and appends it to `assets/difficulty-log.txt`, for tuning.
+
 Gauntlet II's force fields are strands of Christmas lights (`*` in a level map), drawn small with thin wires so they don't look like they block movement. Every strand blinks together: dark (safe to cross) for 2 s, flickering in the last half second of that as a warning, then lit for 1.5 s. A player whose center is on a lit strand loses 60 health per second (armor doesn't help). Monsters ignore the lights.
 
 Invisible walls, from Gauntlet II: a `?` in a level map is a single invisible wall, and `;walls: invisible` hides every wall on a level (breakable and trap walls included; doors and generators stay visible). An invisible wall looks like floor and casts no shadow, but it blocks everyone and everything as a wall does. When a player bumps into one or a shot hits one, it shimmers into view as a pale, icy ghost of a wall and fades out over 0.8 s.
