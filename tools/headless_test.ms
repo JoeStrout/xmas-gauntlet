@@ -839,6 +839,57 @@ end function
 // Teleporters (level 2): pad 3 has no link, so it sends you to the nearest
 // pad, 4; you mustn't bounce straight back; pads 1 <-> 2 are too far apart
 // for the team to fit on one screen, so pad 1 works only for a lone hero.
+// If the level hasn't got pads 1-4, installTestPads lays them down.
+
+// Put teleporter pads on open floor of the current level: 3 (unlinked)
+// beside the team with room to walk onto it from the left, 4 a few tiles
+// from it, and 1 <-> 2 as far apart as the level allows.
+installTestPads = function(g)
+	lv = g.level
+	if lv.pads.hasIndex("1") and lv.pads.hasIndex("2") and lv.pads.hasIndex("3") and lv.pads.hasIndex("4") then return
+	T = config.TILE
+	isOpen = function(c, r)
+		return lv.tile(c, r) == "." and lv.trapAt(c, r) == null and not lv.hasLights(c, r) and not lv.hasWeb(c, r)
+	end function
+	d2 = function(a, b)
+		return (a[0] - b[0])^2 + (a[1] - b[1])^2
+	end function
+	tiles = []
+	for r in range(1, lv.rows - 2)
+		for c in range(1, lv.cols - 2)
+			if isOpen(c, r) then tiles.push [c, r]
+		end for
+	end for
+	p = g.players[0]
+	here = [floor(p.x / T), floor(p.y / T)]
+	pad3 = null
+	for t in tiles
+		if not isOpen(t[0] - 1, t[1]) or not isOpen(t[0] - 2, t[1]) or not g.inView((t[0] - 2) * T, t[1] * T, 0) then continue
+		if pad3 == null or d2(t, here) < d2(pad3, here) then pad3 = t
+	end for
+	pad4 = null
+	for t in tiles
+		dd = d2(t, pad3)
+		if dd >= 9 and dd <= 36 and t[1] != pad3[1] and pad4 == null then pad4 = t
+	end for
+	pad1 = null
+	for t in tiles
+		if pad1 == null or d2(t, pad3) > d2(pad1, pad3) then pad1 = t
+	end for
+	pad2 = null
+	for t in tiles
+		if d2(t, pad3) <= 64 then continue
+		if pad2 == null or d2(t, pad1) > d2(pad2, pad1) then pad2 = t
+	end for
+	pads = {"1":pad1, "2":pad2, "3":pad3, "4":pad4}
+	for d in pads.indexes
+		lv.setTile pads[d][0], pads[d][1], d
+		lv.pads[d] = pads[d]
+	end for
+	lv.links = {"1":"2", "2":"1"}
+	print "  teleport test: laid pads 1-4 at " + [pad1, pad2, pad3, pad4]
+end function
+
 teleHero = null
 teleSeen = false
 teleAside = null
@@ -860,6 +911,7 @@ teleportTest = function(frame, g)
 			if q.state == "alive" and teleHero == null then globals.teleHero = q
 		end for
 		if teleHero == null then return
+		installTestPads g
 		for q in g.players
 			q.releaseCells
 		end for
@@ -1246,7 +1298,7 @@ globals.testDriver = function(frame)
 	if frame >= 2100 and frame <= 2170 then meleeGeneratorTest frame, g
 	if frame >= 2172 and frame <= 2199 then wallTest frame, g
 	if frame >= 2200 and frame <= 2320 then timeoutTest frame, g
-	if frame == 3000 or frame == 4000 then sendToExit g, false   // (4000 wraps back to level 1)
+	if frame == 3000 or frame == 4000 then sendToExit g, false   // (on to levels 3 and 4)
 	if frame % 500 == 0 then report frame
 	if frame % 50 == 25 and g.state == "playing" and g.level then checkGrid g, frame
 	if VISUAL and SHOT_FRAMES.indexOf(frame) != null then saveShot frame

@@ -106,6 +106,6 @@ Invisible walls, from Gauntlet II: a `?` in a level map is a single invisible wa
 - High-score entry (initials). For now, scores are saved under the hero's name in `assets/highscores.txt`.
 - Webs: should other monsters get stuck in them instead of being blocked? (For now they're blocked.)
 - Other Gauntlet II extras (special potions, amulets, stun tiles, movable walls) are undecided.
-- The levels in `assets/levels/` are test layouts only; all real levels will be designed later.
+- The 12 levels are designed (see `notes/level-themes.md`), but none has been playtested yet.
 - Map gamepads to heroes by controller name instead of plug-in order, once the colored gamepads arrive.
 - Real art, sounds, voice clips and music.

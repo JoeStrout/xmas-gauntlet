@@ -28,3 +28,28 @@ Each theme has its own tile set (`assets/sprites/tiles_NAME.png`, drawn by `gfx-
 - **Finale:** Make the last exit lead to a celebratory Christmas victory screen, with each hero's score and the number of shared lives remaining.
 
 The level gimmicks are deliberately kept within the existing or planned mechanics, so no level requires its own gameplay subsystem.
+
+## Level designs (2026-12-12)
+
+The 12 maps in `assets/levels/`. Difficulty climbs mostly through generator levels (all level 1 early on, mostly 2–3 by the end), less food, and more ways to get ambushed. Jack Frost first appears on level 4.
+
+| # | Size | Layout | Mechanics introduced or featured |
+|---:|---|---|---|
+| 1 | 32×32 | Village streets around cottages; start NW, exit SE | Keys and doors (optional cottages), one breakable wall with a hidden present. Bugs and gremlins at level 1 only. Lots of food |
+| 2 | 34×34 | Twisting 2-wide maze; a candy vault with two locked entrances | Plenty of food (14). Gingerbread and gremlins |
+| 3 | 37×37 | Winding forest maze with trees narrowing the paths here and there | First traps: a glade whose four thickets drop open (spiders and grinches) when the plate in the middle is stepped on; a closet of grinches over the exit. First teleporter: a fairy ring to a sealed glade of treasure. Locked woodcutter's hut |
+| 4 | 44×40 | Open snowfield with snowbanks | 17 snow-goon generators of every kind, scattered; igloos; a frozen pond ringed with breakable ice; Jack Frost alone in a locked yard of presents |
+| 5 | 37×37 | 3×3 grid of workshop rooms | Three trap groups open the way room by room (and release closets of nutcrackers and toy soldiers); conveyor belts of lights; Jack Frost in a locked stockroom; a key can buy a shortcut to the exit instead |
+| 6 | 40×36 | Gingerbread town below a castle; start south, exit in the keep | About 50 gingerbread men placed in swarms, plus 12 gingerbread houses (up to level 3). Plenty of potions. The gate is locked, but cookie walls on either side can be shot through. Food and potions hidden in the town blocks |
+| 7 | 38×38 | Nine ice caverns | Most connections are breakable ice; 18 hidden things frozen into the walls (presents, food, potions, a key, and spiders); a secret grotto; Jack Frost |
+| 8 | 40×40 | Rocky caverns around four vaults | Each vault is locked and guarded by level-3 Grinch caves; 4 keys for 4 vaults; Jack Frost minds the central hoard. Hidden treasure in heaps of trash |
+| 9 | 34×34 | Cramped attic maze; start SW, exit NE | Five ambush closets (five trap groups); a storeroom that looks open but is a maze of invisible walls; little food |
+| 10 | 98×16 | A train: station, five cars and the engine. Everything fits on screen vertically, so it scrolls only sideways | Bottleneck couplings (lights, a locked door, breakable coal); a mail car of hidden parcels; a car of toy soldiers; a coal car of exploding goons. Walkways outside the train bypass some of it, past electrified rails and exploding goons |
+| 11 | 40×40 | Six sealed islands, linked only by teleporters (all 10 pads) | Two routes to the exit: A→B→D→E (pad 4 leads on to D, whose pad 8 is hidden in a maze of invisible walls) or A→C→E (C's pad 6 is locked in a cage). A star chamber to break into. Gremlins, mutants and grinches at levels 2–3 |
+| 12 | 48×48 | Courtyard, three wings, antechamber, throne room | All of it. A trap gate (either corner plate opens it); a hall of lights; a gallery of invisible walls, whose plate opens the throne room's side passages and the treasure vault; the great tree; a teleporter to a sealed vault; locked doors; two Jack Frosts; generators at level 3 |
+
+Not done yet:
+
+- Level 9 plays Carol of the Bells slowed down (`bells 0.8`), since there is no God Rest Ye Merry, Gentlemen in `assets/bgm` yet.
+- The Naughty List (It) isn't implemented, so levels 8, 11 and 12 don't use it.
+- Finishing level 12 wraps back to level 1; there's no victory screen yet.
