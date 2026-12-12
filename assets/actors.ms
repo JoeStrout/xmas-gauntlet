@@ -181,6 +181,8 @@ Player.teleArrived = false
 Player.teleDest = null
 Player.stuck = false      // caught in a spiderweb?
 Player.chill = 0          // time left to show the icy tint (Jack Frost)
+Player.shocked = 0        // time left to show the electric flicker (lit light strands)
+Player.zapSound = 0       // time until the shock sound may play again
 
 makePlayer = function(heroIndex, x, y)
 	p = (new Player).init(x, y)
@@ -209,6 +211,8 @@ Player.update = function(dt)
 
 	self.hurtFlash -= dt
 	self.chill -= dt
+	self.shocked -= dt
+	self.zapSound -= dt
 	self.attackPose -= dt
 	self.fireCooldown -= dt
 	self.meleeCooldown -= dt
@@ -262,6 +266,7 @@ Player.update = function(dt)
 	self.checkPickups
 	self.checkDoors
 	self.checkTraps
+	self.checkLights dt
 	if game.level.tileAt(self.x, self.y) == "X" then self.startExit
 	self.checkTeleporter
 end function
@@ -471,6 +476,19 @@ Player.checkTraps = function
 	end for
 end function
 
+// Standing (by our center) on a lit strand of Christmas lights shocks us.
+Player.checkLights = function(dt)
+	lv = game.level
+	if not lv.hasLights(floor(self.x / T), floor(self.y / T)) then return
+	if dungeon.lightsState(game.levelTime) != "on" then return
+	self.health -= config.LIGHTS_DAMAGE * dt   // armor doesn't help
+	self.shocked = 0.1
+	if self.zapSound <= 0 then
+		audio.playAt "zap", self.x, 0.6
+		self.zapSound = 0.3
+	end if
+end function
+
 Player.takeDamage = function(amount)
 	if self.state != "alive" then return
 	self.health -= amount * (1 - self.hero.armor)
@@ -542,7 +560,32 @@ Player.draw = function
 	tint = null
 	if self.hurtFlash > 0 then tint = [255, 160, 160, 255]
 	if self.chill > 0 then tint = [140, 200, 255, 255]
+	t = raylib.GetTime
+	if self.shocked > 0 then
+		if floor(t * 30) % 2 then tint = [255, 255, 170, 255] else tint = [150, 190, 255, 255]
+	end if
 	sprites.draw self.hero.sprite, col, self.dir, self.x, self.y - sprites.CHAR_FOOT_OFFSET, tint
+	if self.shocked > 0 then drawSparks self.x, self.y - sprites.CHAR_FOOT_OFFSET, t
+end function
+
+// Little jagged electric arcs flickering around a shocked hero at (x, y).
+drawSparks = function(x, y, t)
+	f = floor(t * 24)
+	for i in range(0, 2)
+		a = (f * 2.3 + i * 2.1) % (2 * pi)
+		r0 = 7
+		px = x + cos(a) * r0
+		py = y + sin(a) * r0
+		for j in range(1, 3)
+			r = r0 + j * 4
+			jit = sin(f * 7.1 + i * 3 + j * 5.3) * 0.5
+			qx = x + cos(a + jit) * r
+			qy = y + sin(a + jit) * r
+			raylib.DrawLineEx [px, py], [qx, qy], 1, [220, 240, 255, 230]
+			px = qx
+			py = qy
+		end for
+	end for
 end function
 
 //======================================================================

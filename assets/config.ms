@@ -59,6 +59,14 @@ FROST_DRAIN_RATE = 50     // health per second he drains from a player he touche
 FROST_DRAIN_TOTAL = 200   // he melts away after draining this much in all
 FROST_POINTS = [1000, 2000, 1000, 4000, 2000, 6000, 8000]  // for each one killed with magic, in turn
 
+// Strands of Christmas lights (Gauntlet II's force fields; * in a level
+// map): they all blink together, and shock any player standing on one
+// while it's lit.  Armor doesn't help.  Monsters are unaffected.
+LIGHTS_OFF_TIME = 2.0     // seconds dark (safe) in each cycle...
+LIGHTS_WARN_TIME = 0.5    // ...flickering for the last this-many of them
+LIGHTS_ON_TIME = 1.5      // seconds lit
+LIGHTS_DAMAGE = 60        // health per second lost while standing on a lit strand
+
 WALL_HITS = 3           // shots it takes to knock down a breakable wall
 
 // Gauntlet's safety valve, so a team that wasted its keys can't get stuck:

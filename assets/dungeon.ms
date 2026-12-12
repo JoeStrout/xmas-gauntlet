@@ -10,6 +10,9 @@
 //   ^  trap: a pressure plate that makes every = wall vanish when a player
 //      steps on it (more trap groups: see ;trap below)
 //   =  trap wall: looks and acts like a wall until its trap is sprung
+//   *  a strand of Christmas lights (Gauntlet II's force field): safe to
+//      walk across while dark, but it shocks players while lit.  Every
+//      strand blinks together (LIGHTS_* in config.ms); monsters don't mind.
 // Every other character is looked up in the legend (defaultLegend below,
 // plus any ";define" lines in the file) to find what to spawn there.
 //
@@ -83,6 +86,7 @@ Level.pads = null     // digit -> [col, row] of that teleporter pad
 Level.links = null    // digit -> digit of the pad it sends you to
 Level.webs = null     // webKey(col, row) -> damage the spiderweb there can still take
 Level.webFlash = null // webKey(col, row) -> time (GetTime) until which it flashes
+Level.lights = null   // webKey(col, row) -> 1, for each tile of light strand
 
 strip = function(s)
 	while s and (s[0] == " " or s[0] == char(9))
@@ -137,7 +141,7 @@ parseTrap = function(line, traps, path)
 		print "Bad trap line in " + path + ": " + line + " (should be like ;trap ! opens ~)"
 		return
 	end if
-	if "#.DX%@ ".indexOf(words[0]) != null or "#.DX%@ ".indexOf(words[2]) != null or isPad(words[0]) or isPad(words[2]) then
+	if "#.DX%@* ".indexOf(words[0]) != null or "#.DX%@* ".indexOf(words[2]) != null or isPad(words[0]) or isPad(words[2]) then
 		print "Bad trap line in " + path + ": " + line + " (those characters are taken)"
 		return
 	end if
@@ -161,6 +165,7 @@ load = function(path)
 	lv.links = {}
 	lv.webs = {}
 	lv.webFlash = {}
+	lv.lights = {}
 	lv.trapPlates = {}
 	lv.trapWalls = {}
 	starts = []
@@ -215,6 +220,9 @@ load = function(path)
 				if not lv.pads.hasIndex(c) then lv.pads[c] = [col, row]
 			else if c == " " then
 				c = "."
+			else if c == "*" then
+				lv.lights[webKey(col, row)] = 1
+				c = "."
 			else if traps.hasIndex(c) then
 				lv.trapPlates[col + "," + row] = c
 				c = "."
@@ -224,7 +232,7 @@ load = function(path)
 			else if "#.DX%".indexOf(c) == null then
 				def = mapGet(legend, c)
 				if def == null then
-					print "Unknown map character '" + c + "' at " + col + "," + row + " in " + path + " (built in: # wall, % breakable wall, D door, X exit, @ start, 0-9 teleporters; anything else needs a ;define line)"
+					print "Unknown map character '" + c + "' at " + col + "," + row + " in " + path + " (built in: # wall, % breakable wall, D door, X exit, @ start, 0-9 teleporters, ^ = traps, * lights; anything else needs a ;define line)"
 					c = "."
 				else
 					sp = {"kind":def[0], "level":def[1], "x":x, "y":y, "col":col, "row":row}
@@ -306,6 +314,24 @@ Level.hitWeb = function(col, row, damage)
 	if self.webs[k] > 0 then return false
 	self.webs.remove k
 	return true
+end function
+
+//----------------------------------------------------------------------
+// Strands of Christmas lights (our force fields).  Like webs, they lie on
+// a floor tile without changing it.  All strands blink together: dark for
+// LIGHTS_OFF_TIME (flickering for the last LIGHTS_WARN_TIME of that), then
+// lit for LIGHTS_ON_TIME.  A level starts with them dark.
+
+Level.hasLights = function(col, row)
+	return self.lights.hasIndex(webKey(col, row))
+end function
+
+// "off", "warn" (about to light), or "on", at `time` seconds into the level.
+lightsState = function(time)
+	t = time % (config.LIGHTS_OFF_TIME + config.LIGHTS_ON_TIME)
+	if t >= config.LIGHTS_OFF_TIME then return "on"
+	if t >= config.LIGHTS_OFF_TIME - config.LIGHTS_WARN_TIME then return "warn"
+	return "off"
 end function
 
 // Where teleporter pad `digit` sends you: the pad named in its link, or
@@ -456,6 +482,68 @@ Level.drawWebs = function(camX, camY, viewW, viewH)
 		tint = [255, 255, 255, a]
 		if mapGet(self.webFlash, k, 0) > now then tint = [255, 255, 160, 255]
 		sprites.drawScaled sheet, sprites.TILE_COLS.web, 0, x, y, scale, tint
+	end for
+end function
+
+LIGHT_COLORS = [[255, 40, 40], [40, 230, 60], [60, 120, 255], [255, 200, 30], [240, 70, 230]]
+WIRE_COLOR = [40, 105, 45, 255]
+
+// One bulb hanging off the wire at (x, y), on the side (dx, dy) points to.
+// `glow` is 0 (dark) to 1 (fully lit).
+drawBulb = function(x, y, dx, dy, rgb, glow)
+	raylib.DrawLineEx [x, y], [x + dx * 2, y + dy * 2], 1, WIRE_COLOR
+	bx = x + dx * 3.5
+	by = y + dy * 3.5
+	if glow > 0 then
+		raylib.DrawCircleV [bx, by], 7, [rgb[0], rgb[1], rgb[2], 60 * glow]
+		raylib.DrawCircleV [bx, by], 4, [rgb[0], rgb[1], rgb[2], 110 * glow]
+	end if
+	k = 0.55 + 0.45 * glow
+	raylib.DrawCircleV [bx, by], 2, [rgb[0] * k, rgb[1] * k, rgb[2] * k, 255]
+	raylib.DrawCircleV [bx - 0.6, by - 0.6], 0.8, [255, 255, 255, 90 + 130 * glow]
+end function
+
+// Light strands are drawn on the floor: a thin wire through each strand
+// tile (joining up with its neighbors), with a little bulb every half tile.
+Level.drawLights = function(camX, camY, viewW, viewH, levelTime)
+	if not self.lights then return
+	state = lightsState(levelTime)
+	glow = 0
+	if state == "on" then
+		glow = 1
+	else if state == "warn" then
+		glow = 0.4 * (floor(levelTime * 17) % 3 == 0)
+	end if
+	h = T / 2
+	for k in self.lights.indexes
+		col = k % 10000
+		row = floor(k / 10000)
+		x = (col + 0.5) * T
+		y = (row + 0.5) * T
+		if x < camX - T or x > camX + viewW + T or y < camY - T or y > camY + viewH + T then continue
+		e = self.hasLights(col + 1, row)
+		w = self.hasLights(col - 1, row)
+		n = self.hasLights(col, row - 1)
+		s = self.hasLights(col, row + 1)
+		if not (e or w or n or s) then
+			e = true   // a lone tile: a short horizontal strand
+			w = true
+		end if
+		if e then raylib.DrawLineEx [x, y], [x + h, y], 1, WIRE_COLOR
+		if w then raylib.DrawLineEx [x, y], [x - h, y], 1, WIRE_COLOR
+		if n then raylib.DrawLineEx [x, y], [x, y - h], 1, WIRE_COLOR
+		if s then raylib.DrawLineEx [x, y], [x, y + h], 1, WIRE_COLOR
+		// bulbs hang off alternate sides of the wire, in a repeating
+		// run of colors: one at the tile center (above or left of the
+		// wire), and one on each tile edge the wire crosses to the east
+		// or south (below or right)
+		if e or w then
+			drawBulb x, y, 0, -1, LIGHT_COLORS[(col * 2 + row * 3) % 5], glow
+		else
+			drawBulb x, y, -1, 0, LIGHT_COLORS[(row * 2 + col * 3) % 5], glow
+		end if
+		if e then drawBulb x + h, y, 0, 1, LIGHT_COLORS[(col * 2 + 1 + row * 3) % 5], glow
+		if s then drawBulb x, y + h, 1, 0, LIGHT_COLORS[(row * 2 + 1 + col * 3) % 5], glow
 	end for
 end function
 

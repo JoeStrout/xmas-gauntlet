@@ -1065,6 +1065,53 @@ frostTest = function(g)
 	end for
 end function
 
+// Light strands: a hero standing on one takes no harm while it's dark,
+// loses LIGHTS_DAMAGE per second (armor or not) while it's lit; and the
+// lights go dark, flicker, light, and go dark again on schedule.
+lightsTest = function(g)
+	T = config.TILE
+	lv = g.level
+	hero = null
+	for p in g.players
+		if p.state == "alive" and hero == null then hero = p
+	end for
+	if hero == null then return
+	saveControls = hero.controls
+	hero.controls = {"stick":[0, 0], "fireDown":false, "firePressed":false, "magicPressed":false}
+	saveTime = g.levelTime
+	saveDecay = config.HEALTH_DECAY
+	config.HEALTH_DECAY = 0
+	col = floor(hero.x / T)
+	row = floor(hero.y / T)
+	k = dungeon.webKey(col, row)
+	had = lv.lights.hasIndex(k)
+	lv.lights[k] = 1
+	hero.health = 1000
+	g.levelTime = 0.1   // dark
+	for i in range(1, 30)
+		hero.update 1/60
+	end for
+	darkLoss = 1000 - hero.health
+	g.levelTime = config.LIGHTS_OFF_TIME + 0.1   // lit
+	for i in range(1, 60)
+		hero.update 1/60
+	end for
+	litLoss = 1000 - hero.health - darkLoss
+	print "  lights test: " + hero.hero.name + " lost " + round(darkLoss, 2) + " on a dark strand, " + round(litLoss, 2) + " in 1 s on a lit one"
+	if darkLoss != 0 then fail 6497, "a dark light strand hurt the hero"
+	if abs(litLoss - config.LIGHTS_DAMAGE) > 0.01 then fail 6497, "a lit strand didn't do LIGHTS_DAMAGE per second"
+	states = []
+	for t in [0, config.LIGHTS_OFF_TIME - 0.01, config.LIGHTS_OFF_TIME + 0.01, config.LIGHTS_OFF_TIME + config.LIGHTS_ON_TIME + 0.01]
+		states.push dungeon.lightsState(t)
+	end for
+	print "  lights test: cycle " + states.join(" ")
+	if states != ["off", "warn", "on", "off"] then fail 6497, "lights cycle is wrong"
+	if not had then lv.lights.remove k
+	g.levelTime = saveTime
+	config.HEALTH_DECAY = saveDecay
+	hero.controls = saveControls
+end function
+
 fail = function(frame, msg)
 	globals.violations += 1
 	if violations <= 10 then print "  GRID VIOLATION at frame " + frame + ": " + msg
@@ -1124,6 +1171,7 @@ globals.testDriver = function(frame)
 	if frame == 6485 and g.state == "playing" then trapTest g
 	if frame == 6490 and g.state == "playing" then meleeTest g
 	if frame == 6495 and g.state == "playing" then frostTest g
+	if frame == 6497 and g.state == "playing" then lightsTest g
 	if frame == 6500 and g.state == "playing" then stressTest g
 	if frame == 900 and g.players then
 		g.players[0].potions = 3

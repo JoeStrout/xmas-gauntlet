@@ -97,11 +97,13 @@ Monsters and generators have levels 1–3. Hit points = level × hpPerLevel, and
 
 Health starts at 700 and drains 1 per second. Cookies & milk give +100, and presents give 100 points.
 
+Gauntlet II's force fields are strands of Christmas lights (`*` in a level map), drawn small with thin wires so they don't look like they block movement. Every strand blinks together: dark (safe to cross) for 2 s, flickering in the last half second of that as a warning, then lit for 1.5 s. A player whose center is on a lit strand loses 60 health per second (armor doesn't help). Monsters ignore the lights.
+
 ## Still to do / open questions
 
 - High-score entry (initials). For now, scores are saved under the hero's name in `assets/highscores.txt`.
 - Webs: should other monsters get stuck in them instead of being blocked? (For now they're blocked.)
-- Other Gauntlet II extras (special potions, amulets, force fields, stun tiles, movable walls) are undecided.
+- Other Gauntlet II extras (special potions, amulets, stun tiles, movable walls) are undecided.
 - The levels in `assets/levels/` are test layouts only; all real levels will be designed later.
 - Map gamepads to heroes by controller name instead of plug-in order, once the colored gamepads arrive.
 - Real art, sounds, voice clips and music.

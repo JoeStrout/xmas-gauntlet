@@ -459,6 +459,7 @@ drawWorld = function
 	cam = {"offsetX":0, "offsetY":0, "targetX":game.camX, "targetY":game.camY, "zoom":config.ZOOM}
 	raylib.BeginMode2D cam
 	game.level.draw game.camX, game.camY, config.WORLD_VIEW_W, config.WORLD_VIEW_H
+	game.level.drawLights game.camX, game.camY, config.WORLD_VIEW_W, config.WORLD_VIEW_H, game.levelTime
 	game.level.drawWebs game.camX, game.camY, config.WORLD_VIEW_W, config.WORLD_VIEW_H
 	m = config.TILE
 	for list in [game.items, game.generators, game.enemies, game.players, game.shots]

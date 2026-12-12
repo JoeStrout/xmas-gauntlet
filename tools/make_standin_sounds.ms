@@ -154,6 +154,8 @@ s17 = Sweep.make(2600, 500, @tri)
 save "frostShatter", synth(0.7, function(t, u); return noise * (1 - u) * 0.6 * (rnd < 0.5) + s17.sample(u) * 0.35 + sin(t * 2 * pi * 3700) * 0.25 * (1 - u); end function, 0.6)
 s18 = Sweep.make(1600, 350, @tri)
 save "frostGone", synth(0.6, function(t, u); return s18.sample(u) * (0.5 + 0.5 * sin(t * 2 * pi * 22)) * 0.6 + noise * 0.15 * (1 - u); end function, 0.5)
+// zap: an electric buzz with a crackle, for a hero on a lit light strand
+save "zap", synth(0.3, function(t, u); return square(t * 120) * 0.35 * (0.6 + 0.4 * square(t * 23)) + noise * 0.45 * (rnd < 0.35); end function, 0.5)
 save "exit", notes([[392, 0.08], [523, 0.08], [659, 0.08], [784, 0.08], [1047, 0.3]], @square)
 save "join", notes([[1568, 0.1], [1568, 0.1], [1568, 0.25]], @tri)
 save "continue", notes([[523, 0.1], [784, 0.2]], @square)
