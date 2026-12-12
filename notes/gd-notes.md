@@ -44,6 +44,10 @@ A trap is a pressure plate (`^` in a level map) that makes every trap wall (`=`)
 
 From Gauntlet II. A lump of coal (`c` in a level map) drifts slowly and aimlessly about the open floor (`COAL_SPEED`; it turns every `COAL_TURN_MIN`–`COAL_TURN_MAX` seconds or when it meets a wall, door, generator or exit). Shots pass through it and monsters ignore it. A hero who touches it becomes "It", and the coal vanishes (it floats on past a hero who is already It). While a hero is It, every monster goes after them alone and ignores the others; "IT" and a small triangle hover over the hero's head, and the hero's status box shows an IT badge. It passes to a teammate the It hero touches (within 10 px, `TAG_GAP`), but not straight back: the two must get clear of each other first. It ends when the hero dies or the level ends. Sound `tagged`, voice line `nowIt` ("{hero} is now It!").
 
+## Mistletoe (done)
+
+Mistletoe (`V` in a level map) hangs from the ceiling over its tile: a 48 px sprite drawn over everything but effects, dangling into the tile below and swaying a little, with a faint shadow on the floor of that tile. Two heroes who meet there face to face kiss: both within `KISS_REACH` (40 px) of the middle of the tile below the mistletoe, touching (as for passing It), and each facing the other (within `KISS_FACING`, a cosine of 0.8, so about 37°). The kiss plays sound `kiss` and voice line `kiss`, floats a red heart up over them for `KISS_HEART_TIME` (4 s), and adds one shared life. Each hero can kiss only once per level, so with four heroes two pairs can kiss for two lives. Monsters and shots ignore mistletoe. It's on levels 2, 6 and 10.
+
 ## Planned features (definitely in)
 
 None left right now. A new one needs a map character, a stand-in sprite, and a sound.

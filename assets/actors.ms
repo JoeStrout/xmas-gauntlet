@@ -1713,6 +1713,93 @@ Coal.draw = function
 end function
 
 //======================================================================
+// Mistletoe: a sprig hanging from the ceiling over its tile, drawn over
+// everything and swaying a little.  Two heroes who meet face to face in
+// the spot under it (the tile below, where it dangles over their heads)
+// kiss: a heart floats up over them and the team gets one more life.  Each
+// hero may kiss only once per level (game.kissed).  Nothing else touches
+// mistletoe: it isn't on the occupancy grid, and shots pass under it.
+//======================================================================
+Mistletoe = new Actor
+Mistletoe.TOP = 4          // its sheet cell hangs from this far below its tile's top
+Mistletoe.phase = 0
+
+Mistletoe.init = function(x, y)
+	super.init x, y
+	self.phase = rnd * 2 * pi
+	return self
+end function
+
+// The spot under it, where heroes kiss.
+Mistletoe.spotX = function; return self.x; end function
+Mistletoe.spotY = function; return self.y + T; end function
+
+Mistletoe.canKiss = function(p)
+	if p.state != "alive" or game.kissed.hasIndex(p.heroIndex) then return false
+	dx = p.x - self.spotX
+	dy = p.y - self.spotY
+	return dx * dx + dy * dy <= config.KISS_REACH * config.KISS_REACH
+end function
+
+// Is p facing q (within KISS_FACING)?
+facingToward = function(p, q)
+	dx = q.x - p.x
+	dy = q.y - p.y
+	d = sqrt(dx * dx + dy * dy)
+	if d == 0 then return true
+	return (p.facing[0] * dx + p.facing[1] * dy) / d >= config.KISS_FACING
+end function
+
+Mistletoe.update = function(dt)
+	self.phase += dt
+	here = []
+	for p in game.players
+		if self.canKiss(p) then here.push p
+	end for
+	if here.len < 2 then return
+	for i in range(0, here.len - 2)
+		p = here[i]
+		for q in here[i + 1:]
+			if not p.against(q, TAG_GAP) and not q.against(p, TAG_GAP) then continue
+			if not facingToward(p, q) or not facingToward(q, p) then continue
+			self.kiss p, q
+			return
+		end for
+	end for
+end function
+
+Mistletoe.kiss = function(p, q)
+	game.kissed[p.heroIndex] = true
+	game.kissed[q.heroIndex] = true
+	game.lives += 1
+	x = (p.x + q.x) / 2
+	// over their heads, and over the mistletoe hanging there
+	y = min(min(p.y, q.y) - sprites.CHAR_FOOT_OFFSET - 26, self.y - T / 2 - 2)
+	addHeart x, y
+	addFloatText x, y - 12, "+1 LIFE", [255, 150, 180, 255]
+	audio.playAt "kiss", x
+	audio.say "kiss"
+end function
+
+Mistletoe.draw = function
+	sway = sin(self.phase * 1.3) * 3
+	sprites.drawHanging "mistletoe", 0, 0, self.x, self.y - T / 2 + self.TOP, sway
+end function
+
+// Its faint shadow on the floor marks the spot (drawn under everyone).
+Mistletoe.drawShadow = function
+	raylib.DrawEllipse self.spotX, self.spotY + 6, 15, 5, [0, 0, 0, 50]
+end function
+
+// A heart, center (x, y) about s across each lobe, in color c.
+drawHeart = function(x, y, s, c)
+	r = s * 0.55
+	raylib.DrawCircle x - s * 0.5, y, r, c
+	raylib.DrawCircle x + s * 0.5, y, r, c
+	raylib.DrawTriangle [x - s * 1.02, y + s * 0.2], [x, y + s * 1.25], [x + s * 1.02, y + s * 0.2], c
+end function
+
+//======================================================================
 // Magic: knocks levels off every enemy and generator on screen (see config)
 //======================================================================
 magicBlast = function(power, user)
@@ -1844,6 +1931,30 @@ addFloatText = function(x, y, text, color)
 	game.effects.push e
 end function
 
+// A red heart that pops in over two heroes who kissed, then floats up,
+// swaying, and fades.
+HeartEffect = new Effect
+HeartEffect.draw = function
+	f = self.age / self.life
+	grow = min(1, self.age / 0.25)
+	s = 6 * grow * (1 + 0.15 * sin(self.age * 9) * (1 - f))   // a little throb
+	x = self.x + sin(self.age * 2.5) * 4
+	y = self.y - f * 56
+	a = 255
+	if f > 0.6 then a = 255 * (1 - f) / 0.4
+	drawHeart x, y + 0.6, s + 1.2, [90, 0, 20, a * 0.8]   // dark outline
+	drawHeart x, y, s, [230, 30, 60, a]
+	raylib.DrawCircle x - s * 0.55, y - s * 0.15, s * 0.2, [255, 200, 210, a * 0.9]   // shine
+end function
+
+addHeart = function(x, y)
+	e = new HeartEffect
+	e.x = x
+	e.y = y
+	e.life = config.KISS_HEART_TIME
+	game.effects.push e
+end function
+
 //======================================================================
 // Creating things from level spawn points
 //======================================================================
@@ -1853,7 +1964,7 @@ kinds = {"Bug":Bug, "Gremlin":Gremlin, "Gingerbread":Gingerbread, "Grinch":Grinc
   "SnowPile":SnowPile, "ToyFort":ToyFort, "MutantSnowGoon":MutantSnowGoon,
   "ExplodingSnowGoon":ExplodingSnowGoon, "MutantSnowPile":MutantSnowPile,
   "HazardSnowPile":HazardSnowPile, "Spider":Spider, "SpiderNest":SpiderNest,
-  "TangledLights":TangledLights, "JackFrost":JackFrost, "Coal":Coal, "Food":Food, "Treasure":Treasure,
+  "TangledLights":TangledLights, "JackFrost":JackFrost, "Coal":Coal, "Mistletoe":Mistletoe, "Food":Food, "Treasure":Treasure,
   "Key":Key, "Potion":Potion}
 
 // Make the object for a level spawn point, and add it to the right list.
@@ -1894,6 +2005,8 @@ spawnFor = function(sp)
 		obj.setLevel sp.level
 		obj.claimCells
 		game.enemies.push obj
+	else if obj isa Mistletoe then
+		game.mistletoes.push obj
 	else
 		game.items.push obj
 	end if

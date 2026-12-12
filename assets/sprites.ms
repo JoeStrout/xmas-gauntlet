@@ -96,6 +96,8 @@ for theme in THEME_NAMES
 	sheets["tiles_" + theme] = {"file":"sprites/tiles_" + theme + ".png", "cols":10, "rows":4}
 end for
 sheets.effects = {"file":"sprites/effects.png", "cols":EFFECT_FRAMES, "rows":EFFECT_ROWS.len}
+// mistletoe: one 48x48 cell, hanging from a ribbon at the top center
+sheets.mistletoe = {"file":"sprites/mistletoe.png", "cols":1, "rows":1, "cell":CHAR_CELL}
 for sh in sheets.values
 	if not sh.hasIndex("cell") then sh.cell = CELL
 end for
@@ -175,4 +177,15 @@ drawRotated = function(sheet, col, row, x, y, scale, degrees, tint=null)
 	size = c * scale
 	raylib.DrawTexturePro tex, [col * c, row * c, c, c],
 	  [x, y, size, size], [size / 2, size / 2], degrees, tint
+end function
+
+// Draw one cell hanging from (x, y), the middle of its top edge, swung
+// (degrees) about that point.
+drawHanging = function(sheet, col, row, x, y, degrees=0, tint=null)
+	tex = textures[sheet]
+	if tex == null then return
+	if tint == null then tint = raylib.WHITE
+	c = sheets[sheet].cell
+	raylib.DrawTexturePro tex, [col * c, row * c, c, c],
+	  [x, y, c, c], [c / 2, 0], degrees, tint
 end function

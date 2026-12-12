@@ -25,6 +25,7 @@ Each theme has its own tile set (`assets/sprites/tiles_NAME.png`, drawn by `gfx-
 - **Visual identity:** Give each level its own wall and floor textures, dominant color palette, and two or three decorative props. That should produce considerable variety without an enormous art workload.
 - **Pacing:** Alternate claustrophobic mazes with spacious combat arenas, and treasure-rich levels with more punishing ones.
 - **It:** a drifting lump of coal (`c`) makes whoever touches it "It". It's on levels 4, 8, 10, 11 and 12 (see below).
+- **Mistletoe:** `V` hangs mistletoe; two heroes kissing under it earn a life. Level 2: in the room with two presents, mid-maze; level 6: in the middle of the great hall below the castle wall; level 10: in the station, just before the first train car.
 - **Finale:** Make the last exit lead to a celebratory Christmas victory screen, with each hero's score and the number of shared lives remaining.
 
 The level gimmicks are deliberately kept within the existing or planned mechanics, so no level requires its own gameplay subsystem.

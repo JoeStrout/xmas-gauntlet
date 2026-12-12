@@ -158,6 +158,10 @@ save "frostGone", synth(0.6, function(t, u); return s18.sample(u) * (0.5 + 0.5 *
 save "zap", synth(0.3, function(t, u); return square(t * 120) * 0.35 * (0.6 + 0.4 * square(t * 23)) + noise * 0.45 * (rnd < 0.35); end function, 0.5)
 // tagged: someone is now "It" -- a playground "nyah-nyah" taunt
 save "tagged", notes([[784, 0.14], [659, 0.1], [880, 0.12], [784, 0.24]], @square)
+// kiss: a "mwah" (a hum swooping up, then a little smack), and a twinkle
+s19 = Sweep.make(220, 520, @tri)
+mwah = synth(0.22, function(t, u); return s19.sample(u) * (0.3 + 0.7 * sin(u * pi)) * 0.6 + (u > 0.82) * noise * 0.9; end function, 0.6)
+save "kiss", mwah + [128] * 1500 + notes([[1319, 0.07], [1568, 0.07], [2093, 0.22]], @tri)
 save "exit", notes([[392, 0.08], [523, 0.08], [659, 0.08], [784, 0.08], [1047, 0.3]], @square)
 save "join", notes([[1568, 0.1], [1568, 0.1], [1568, 0.25]], @tri)
 save "continue", notes([[523, 0.1], [784, 0.2]], @square)

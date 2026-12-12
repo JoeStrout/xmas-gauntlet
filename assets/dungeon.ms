@@ -16,6 +16,8 @@
 //   ?  invisible wall: acts like a wall, but looks like floor.  It
 //      shimmers into view for a moment when a player bumps into it or a
 //      shot hits it.
+//   V  mistletoe (from the legend): it hangs from this tile, and two heroes
+//      kiss in the tile below it, so leave room there for two side by side.
 // Every other character is looked up in the legend (defaultLegend below,
 // plus any ";define" lines in the file) to find what to spawn there.
 //
@@ -56,6 +58,7 @@ defaultLegend.u = ["MutantSnowGoon", 1]
 defaultLegend.e = ["ExplodingSnowGoon", 1]
 defaultLegend.j = ["JackFrost", 1]
 defaultLegend.c = ["Coal", 1]      // "It": tags the hero who touches it
+defaultLegend.V = ["Mistletoe", 1] // hangs here; heroes kiss in the tile below
 defaultLegend.T = ["TrashPile", 1]
 defaultLegend.H = ["GingerbreadHouse", 1]
 defaultLegend.C = ["GrinchCave", 1]

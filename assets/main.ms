@@ -60,6 +60,8 @@ game.generators = []
 game.items = []
 game.shots = []
 game.effects = []
+game.mistletoes = []
+game.kissed = {}       // heroIndex -> true, for each hero who has kissed on this level
 game.camX = 0
 game.camY = 0
 game.flash = 0
@@ -291,6 +293,8 @@ game.loadLevel = function(num)
 	self.items = []
 	self.shots = []
 	self.effects = []
+	self.mistletoes = []
+	self.kissed = {}
 	self.flash = 0
 	self.bannerTime = 3
 	self.levelTime = 0
@@ -392,6 +396,9 @@ game.updatePlaying = function(dt)
 	for s in self.shots
 		if not s.dead then s.update dt
 	end for
+	for m in self.mistletoes
+		m.update dt
+	end for
 	for fx in self.effects
 		fx.update dt
 	end for
@@ -486,12 +493,18 @@ drawWorld = function
 	game.level.drawLights game.camX, game.camY, config.WORLD_VIEW_W, config.WORLD_VIEW_H, game.levelTime
 	game.level.drawWebs game.camX, game.camY, config.WORLD_VIEW_W, config.WORLD_VIEW_H
 	m = config.TILE
+	for mt in game.mistletoes
+		if game.inView(mt.spotX, mt.spotY, m) then mt.drawShadow
+	end for
 	for list in [game.items, game.generators, game.enemies, game.players, game.shots]
 		for a in list
 			if game.inView(a.x, a.y, m) then a.draw
 		end for
 	end for
 	actors.drawBeams
+	for mt in game.mistletoes   // (hanging over everything but effects)
+		if game.inView(mt.x, mt.y, m * 2) then mt.draw
+	end for
 	for fx in game.effects
 		fx.draw
 	end for

@@ -65,6 +65,13 @@ COAL_SPEED = 20           // world units per second it drifts
 COAL_TURN_MIN = 1.5       // it wanders off in a new direction every this-many...
 COAL_TURN_MAX = 4.0       // ...to this-many seconds (or when it meets a wall)
 
+// Mistletoe (V in a level map): it hangs from its tile, and two heroes who
+// meet face to face in the spot under it (the tile below) kiss, for one
+// more shared life.  Each hero may kiss once per level.
+KISS_REACH = 40           // both heroes' centers must be this close to the spot
+KISS_FACING = 0.8         // how squarely they must face each other (cosine of the angle)
+KISS_HEART_TIME = 4       // seconds the heart floats up over their heads
+
 // Strands of Christmas lights (Gauntlet II's force fields; * in a level
 // map): they all blink together, and shock any player standing on one
 // while it's lit.  Armor doesn't help.  Monsters are unaffected.

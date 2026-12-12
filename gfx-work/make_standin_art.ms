@@ -927,5 +927,60 @@ for f in range(0, 3)
 end for
 saveSheet "effects"
 
+//----------------------------------------------------------------------
+// Mistletoe: a sprig hanging from a red bow, drawn in its 48-pixel cell at
+// full size (the game hangs it from the middle of the top edge)
+
+newSheet "mistletoe"
+globals.S = 1
+globals.padX = 0
+globals.padY = 0
+setCell 0, 0
+ribbon = [205, 25, 40, 255]
+stem = [90, 110, 45, 255]
+leafC = [140, 185, 70, 255]
+leafEdge = [85, 125, 40, 255]
+leafHi = [190, 220, 120, 255]
+// a mistletoe leaf: a paddle, narrow at the stem and round at the tip
+leaf = function(x1, y1, x2, y2, w)
+	for pass in [0, 1]
+		for k in range(0, 10)
+			t = k / 10
+			r = w * (0.35 + 0.65 * sin(t * pi * 0.8))
+			if pass == 0 then circle x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, r + 0.8, leafEdge
+			if pass == 1 then circle x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, r - 0.4, leafC
+		end for
+	end for
+	line x1 + (x2 - x1) * 0.2, y1 + (y2 - y1) * 0.2, x1 + (x2 - x1) * 0.8, y1 + (y2 - y1) * 0.8, 1, leafHi
+end function
+berry = function(x, y)
+	circle x, y, 2.6, [150, 150, 140, 255]
+	circle x - 0.3, y - 0.3, 2.2, [245, 245, 230, 255]
+	pixel x - 1, y - 1, [255, 255, 255, 255]
+	pixel x + 1, y + 1, [120, 110, 100, 255]
+end function
+line 24, 0, 24, 6, 1, ribbon          // the ribbon it hangs from
+line 24, 9, 24, 24, 2, stem
+line 24, 11, 15, 22, 2, stem
+line 24, 11, 33, 22, 2, stem
+leaf 23, 13, 9, 21, 3.6
+leaf 25, 13, 39, 21, 3.6
+leaf 22, 20, 14, 35, 3.4
+leaf 26, 20, 34, 35, 3.4
+leaf 24, 22, 24, 41, 3.2
+for b in [[24, 21], [20, 23], [28, 23], [22, 26], [26, 26], [17, 20], [31, 20]]
+	berry b[0], b[1]
+end for
+// the bow: two loops, a knot, and two tails
+ellipse 18, 7, 6, 3.5, shade(ribbon, 0.7)
+ellipse 30, 7, 6, 3.5, shade(ribbon, 0.7)
+ellipse 18, 7, 4.8, 2.4, ribbon
+ellipse 30, 7, 4.8, 2.4, ribbon
+line 23, 9, 19, 16, 2.5, ribbon
+line 25, 9, 29, 16, 2.5, ribbon
+circle 24, 8, 2.5, shade(ribbon, 1.15)
+pixel 23, 7, [255, 150, 150, 255]
+saveSheet "mistletoe"
+
 print "Done."
 exit

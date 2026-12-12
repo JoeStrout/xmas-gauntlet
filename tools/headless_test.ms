@@ -1132,9 +1132,12 @@ itTest = function(g)
 	a = g.players[0]
 	b = g.players[1]
 	saved = []
-	for p in [a, b]
+	for p in g.players
 		saved.push {"p":p, "state":p.state, "x":p.x, "y":p.y, "health":p.health}
 		p.releaseCells
+		p.state = "exited"   // (others out of the way, so It can't go to them)
+	end for
+	for p in [a, b]
 		p.state = "alive"
 		p.health = 1000
 	end for
@@ -1227,6 +1230,93 @@ itTest = function(g)
 		p.releaseCells
 		p.state = sv.state
 		p.health = sv.health
+		if p.state == "alive" then
+			sp = lv.openSpotNear(sv.x, sv.y, @g.spotIsFree)
+			p.place sp[0], sp[1]
+		end if
+	end for
+end function
+
+// Mistletoe: two heroes side by side in the spot under it don't kiss
+// unless they face each other; when they do, the team gets a life and a
+// heart, and neither may kiss again on this level (not even someone else).
+mistletoeTest = function(g)
+	T = config.TILE
+	lv = g.level
+	if g.players.len < 2 then
+		print "  mistletoe test: skipped (fewer than 2 heroes in the game)"
+		return
+	end if
+	a = g.players[0]
+	b = g.players[1]
+	others = g.players[2:]
+	saved = []
+	for p in g.players
+		saved.push {"p":p, "state":p.state, "x":p.x, "y":p.y, "facing":p.facing}
+		p.releaseCells
+	end for
+	// a pair of free tiles side by side, in view
+	spot = null
+	for r in range(ceil(g.camY / T), floor((g.camY + config.WORLD_VIEW_H) / T) - 1)
+		for c in range(ceil(g.camX / T), floor((g.camX + config.WORLD_VIEW_W) / T) - 2)
+			x = (c + 0.5) * T
+			y = (r + 0.5) * T
+			if g.spotIsFree(x, y) and g.spotIsFree(x + T, y) then spot = [x, y]
+			if spot then break
+		end for
+		if spot then break
+	end for
+	if spot == null then
+		print "  mistletoe test: skipped (no two free tiles side by side in view)"
+	else
+		for p in [a, b]
+			p.state = "alive"
+		end for
+		for p in others   // (out of the way)
+			p.state = "exited"
+		end for
+		a.place spot[0], spot[1]
+		b.place spot[0] + T, spot[1]
+		m = (new actors.Mistletoe).init(spot[0] + T / 2, spot[1] - T)
+		g.kissed = {}
+		lives = g.lives
+		fx = g.effects.len
+		a.facing = [0, 1]    // both facing south
+		b.facing = [0, 1]
+		m.update 1/60
+		if g.lives != lives then fail 6496, "heroes kissed without facing each other"
+		a.facing = [1, 0]    // face to face
+		b.facing = [-1, 0]
+		m.update 1/60
+		hearts = 0
+		for e in g.effects[fx:]
+			if e isa actors.HeartEffect then hearts += 1
+		end for
+		print "  mistletoe test: kissed " + (g.lives - lives) + ", hearts " + hearts + ", kissed: " + g.kissed.indexes
+		if g.lives != lives + 1 then fail 6496, "a kiss under the mistletoe didn't add a life"
+		if hearts != 1 then fail 6496, "a kiss didn't make a heart"
+		m.update 1/60
+		if g.lives != lives + 1 then fail 6496, "the same pair kissed twice on one level"
+		if others then
+			c = others[0]
+			b.releaseCells
+			b.state = "exited"
+			c.state = "alive"
+			c.place spot[0] + T, spot[1]
+			c.facing = [-1, 0]
+			m.update 1/60
+			if g.lives != lives + 1 then fail 6496, "a hero who had kissed kissed someone else"
+			c.releaseCells
+		end if
+		a.releaseCells
+		b.releaseCells
+		g.lives = lives
+		g.kissed = {}
+	end if
+	for sv in saved
+		p = sv.p
+		p.state = sv.state
+		p.facing = sv.facing
 		if p.state == "alive" then
 			sp = lv.openSpotNear(sv.x, sv.y, @g.spotIsFree)
 			p.place sp[0], sp[1]
@@ -1400,6 +1490,7 @@ globals.testDriver = function(frame)
 	if frame == 6485 and g.state == "playing" then trapTest g
 	if frame == 6490 and g.state == "playing" then meleeTest g
 	if frame == 6495 and g.state == "playing" then frostTest g
+	if frame == 6496 and g.state == "playing" then mistletoeTest g
 	if frame == 6497 and g.state == "playing" then lightsTest g
 	if frame == 6498 and g.state == "playing" then invisibleTest g
 	if frame == 6499 and g.state == "playing" then itTest g
