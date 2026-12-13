@@ -355,6 +355,17 @@ Player.startExit = function
 	self.exitX = (floor(self.x / T) + 0.5) * T
 	self.exitY = (floor(self.y / T) + 0.5) * T
 	audio.playAt "exit", self.x
+	// The first one down an exit picks where the team goes: exits that lead
+	// anywhere else vanish (in a puff of snow).
+	lv = game.level
+	if lv.exitLock == null then
+		col = floor(self.x / T)
+		row = floor(self.y / T)
+		nextLevel = game.levelNum + 1
+		for spot in lv.lockExits(lv.exitDest(col, row, nextLevel), nextLevel)
+			addSnowPuff (spot[0] + 0.5) * T, (spot[1] + 0.5) * T, false
+		end for
+	end if
 end function
 
 Player.updateExiting = function(dt)

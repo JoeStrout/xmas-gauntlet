@@ -4,7 +4,7 @@
 //   #  wall              .  floor (a space is floor too)
 //   D  door (a key opens the whole connected door)
 //   %  breakable wall: players can shoot it down (config.WALL_HITS shots)
-//   X  exit to the next level
+//   X  exit to the next level (one tile is enough: exits aren't used up)
 //   @  where the players start (they're placed on free tiles around it)
 //   0-9  teleporter pads (see below)
 //   ^  trap: a pressure plate that makes every = wall vanish when a player
@@ -35,6 +35,10 @@
 //                                 ! makes every ~ wall vanish; ^ opens = is
 //                                 built in.  A trap works once, and all of its
 //                                 plates disappear when it's sprung.)
+//   ;exit Y to 5                 (a shortcut: each Y is an exit to level 5.
+//                                 It's labeled with the level number.  When
+//                                 the first player goes down any exit, every
+//                                 exit that leads somewhere else vanishes.)
 //
 // Teleporter links go above the map too (the ";" is optional):
 //   3 -> 7     pad 3 sends you to pad 7 (one way)
@@ -99,6 +103,8 @@ Level.lights = null   // webKey(col, row) -> 1, for each tile of light strand
 Level.invisible = null // webKey(col, row) -> 1, for each ? (invisible) wall
 Level.wallsInvisible = false  // ";walls: invisible": every wall is invisible
 Level.wallShimmer = null // webKey(col, row) -> time (GetTime) when its shimmer ends
+Level.exitDests = null  // webKey(col, row) -> level number, for shortcut exits
+Level.exitLock = null   // once a player takes an exit: the level every exit leads to
 
 strip = function(s)
 	while s and (s[0] == " " or s[0] == char(9))
@@ -160,6 +166,24 @@ parseTrap = function(line, traps, path)
 	traps[words[0]] = words[2]
 end function
 
+// Parse ";exit Y to 5" into exits (character -> level number).
+parseExit = function(line, exits, path)
+	parts = strip(line[5:]).split(" ")
+	words = []
+	for w in parts
+		if w then words.push w
+	end for
+	if words.len != 3 or words[1] != "to" or words[0].len != 1 or words[2].val < 1 then
+		print "Bad exit line in " + path + ": " + line + " (should be like ;exit Y to 5)"
+		return
+	end if
+	if "#.DX%@*?^= ".indexOf(words[0]) != null or isPad(words[0]) then
+		print "Bad exit line in " + path + ": " + line + " (that character is taken)"
+		return
+	end if
+	exits[words[0]] = words[2].val
+end function
+
 isPad = function(t)
 	return t >= "0" and t <= "9" and t.len == 1
 end function
@@ -182,7 +206,9 @@ load = function(path)
 	lv.wallShimmer = {}
 	lv.trapPlates = {}
 	lv.trapWalls = {}
+	lv.exitDests = {}
 	starts = []
+	exits = {}   // shortcut-exit character -> level number
 	legend = defaultLegend + {}
 	traps = {"^": "="}   // plate character -> trap-wall character
 	mapLines = []
@@ -210,6 +236,7 @@ load = function(path)
 			end if
 			if line.indexOf(";define") == 0 then parseDefine line, legend
 			if line.indexOf(";trap") == 0 then parseTrap line, traps, path
+			if line.indexOf(";exit") == 0 then parseExit line, exits, path
 			continue
 		end if
 		mapLines.push line
@@ -242,6 +269,9 @@ load = function(path)
 				if not lv.pads.hasIndex(c) then lv.pads[c] = [col, row]
 			else if c == " " then
 				c = "."
+			else if exits.hasIndex(c) then
+				lv.exitDests[webKey(col, row)] = exits[c]
+				c = "X"
 			else if c == "*" then
 				lv.lights[webKey(col, row)] = 1
 				c = "."
@@ -306,6 +336,31 @@ end function
 
 Level.tileAt = function(x, y)
 	return self.tile(floor(x / T), floor(y / T))
+end function
+
+// The level number the exit at (col, row) leads to (nextLevel, unless it's a
+// shortcut, or a player has already taken an exit).
+Level.exitDest = function(col, row, nextLevel)
+	if self.exitLock != null then return self.exitLock
+	return self.exitDests.get(webKey(col, row), nextLevel)
+end function
+
+// A player has gone down an exit to level dest: from now on every exit leads
+// there, and any exit that went somewhere else is gone.  Returns a list of
+// [col, row] for the exits removed.
+Level.lockExits = function(dest, nextLevel)
+	removed = []
+	if self.exitLock != null then return removed
+	for row in range(0, self.rows - 1)
+		for col in range(0, self.cols - 1)
+			if self.tiles[row][col] != "X" then continue
+			if self.exitDest(col, row, nextLevel) == dest then continue
+			self.tiles[row][col] = "."
+			removed.push [col, row]
+		end for
+	end for
+	self.exitLock = dest
+	return removed
 end function
 
 Level.isSolid = function(col, row)
@@ -655,6 +710,19 @@ Level.sheet = function
 	return sprites.tileSheet(self.theme)
 end function
 
+// Label a shortcut exit (top left at x, y) with the level it leads to.
+Level.drawExitLabel = function(dest, x, y)
+	if not globals.hasIndex("fonts") or fonts.text == null then return
+	s = str(dest)
+	size = 18
+	cx = x + T / 2
+	ty = y + (T - size) / 2
+	for d in [[-1,0], [1,0], [0,-1], [0,1], [-1,-1], [1,1], [-1,1], [1,-1]]
+		fonts.drawCentered fonts.text, s, cx + d[0], ty + d[1], size, [20, 10, 30, 255]
+	end for
+	fonts.drawCentered fonts.text, s, cx, ty, size, [255, 230, 120, 255]
+end function
+
 Level.draw = function(camX, camY, viewW, viewH)
 	c0 = floor(camX / T)
 	c1 = floor((camX + viewW) / T)
@@ -696,6 +764,8 @@ Level.draw = function(camX, camY, viewW, viewH)
 			end if
 			if t == "X" then
 				sprites.drawAt sheet, tc.exit, 0, x, y
+				dest = self.exitDests.get(webKey(col, row))
+				if dest != null then self.drawExitLabel dest, x, y
 			else if isPad(t) then
 				sprites.drawAt sheet, tc.teleporter, 0, x, y
 			else

@@ -145,14 +145,49 @@ randomInput = function(frame)
 	end for
 end function
 
-// Find the center of an exit tile in the current level.
-exitSpot = function(g)
+// Find the center of an exit tile in the current level: a regular one, or
+// a shortcut (";exit Y to 5").
+exitSpot = function(g, shortcut=false)
 	for row in range(0, g.level.rows - 1)
 		for col in range(0, g.level.cols - 1)
-			if g.level.tile(col, row) == "X" then return [(col + 0.5) * config.TILE, (row + 0.5) * config.TILE]
+			if g.level.tile(col, row) != "X" then continue
+			if g.level.exitDests.hasIndex(dungeon.webKey(col, row)) != shortcut then continue
+			return [(col + 0.5) * config.TILE, (row + 0.5) * config.TILE]
 		end for
 	end for
 	return null
+end function
+
+// Count a level's exit tiles that lead to level dest (given the next level).
+countExitsTo = function(lv, dest, nextLevel)
+	n = 0
+	for row in range(0, lv.rows - 1)
+		for col in range(0, lv.cols - 1)
+			if lv.tile(col, row) == "X" and lv.exitDest(col, row, nextLevel) == dest then n += 1
+		end for
+	end for
+	return n
+end function
+
+// Shortcut exits, on a fresh copy of level 1 (which has an exit to level 5):
+// taking either kind of exit should remove every exit of the other kind.
+shortcutTest = function
+	for dest in [5, 2]
+		lv = dungeon.load(levelPath(1))
+		toNext = countExitsTo(lv, 2, 2)
+		toFive = countExitsTo(lv, 5, 2)
+		if toNext == 0 or toFive == 0 then
+			print "  FAIL: shortcut test: level 1 has " + toNext + " exits to 2 and " + toFive + " to 5"
+			return
+		end if
+		removed = lv.lockExits(dest, 2)
+		print "  shortcut test: taking an exit to " + dest + " removed " + removed.len + " exits; " + countExitsTo(lv, dest, 2) + " left, all to " + lv.exitLock
+		if dest == 5 then other = 2 else other = 5
+		if countExitsTo(lv, other, 2) != 0 or removed.len != countExitsTo(dungeon.load(levelPath(1)), other, 2) then
+			print "  FAIL: exits to level " + other + " were not all removed"
+		end if
+		if countExitsTo(lv, dest, 2) == 0 then print "  FAIL: exits to level " + dest + " were removed too"
+	end for
 end function
 
 // Move all living players to open spots near the exit.
@@ -193,6 +228,7 @@ checkMusic = function(g, want=null)
 end function
 
 exitTest = function(frame, g)
+	if frame == 1480 then shortcutTest
 	if frame == 1490 then gatherNearExit g
 	if frame == 1500 then sendToExit g, true
 	if frame == 1580 then
@@ -203,6 +239,7 @@ exitTest = function(frame, g)
 		end for
 		print "  after one exit: level " + g.levelNum + " " + states.join(" ")
 		if g.levelNum != 1 then print "  FAIL: level advanced when only one player exited"
+		if exitSpot(g, true) != null then print "  FAIL: the shortcut exit is still there after a regular exit was taken"
 		checkMusic g
 	end if
 	if frame == 1600 then sendToExit g, false
@@ -1568,7 +1605,7 @@ globals.testDriver = function(frame)
 		if g.players[0].state != "alive" then fail frame, "fire didn't continue after the CONTINUE_DELAY"
 		print "  continue test: " + g.players[0].hero.name + " continued at " + tileOf(g.players[0])
 	end if
-	if frame >= 1490 and frame <= 1700 then exitTest frame, g
+	if frame >= 1480 and frame <= 1700 then exitTest frame, g
 	if frame >= 1800 and frame <= 1935 then teleportTest frame, g
 	if frame == 2000 and g.players then g.players[-1].health = 1 // a death with no continue
 	if frame >= 2400 and frame <= 2420 and g.state == "playing" then pauseTest frame, g

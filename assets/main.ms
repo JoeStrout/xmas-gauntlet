@@ -483,7 +483,9 @@ game.updatePlaying = function(dt)
 	self.bannerTime -= dt
 	if self.allExited then
 		self.logLevel
-		self.loadLevel self.levelNum + 1
+		dest = self.level.exitLock
+		if dest == null then dest = self.levelNum + 1
+		self.loadLevel dest
 	end if
 	if not self.players then self.endGame
 end function
