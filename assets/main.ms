@@ -17,6 +17,7 @@ import "audio"
 import "dungeon"
 import "actors"
 import "hud"
+import "dateTime"
 
 ASSETS = env.MS_SCRIPT_DIR
 
@@ -694,6 +695,34 @@ end function
 
 canvas = null
 
+// Save the canvas (at full 1920x1080) to ~/DailyPurge, named for the level
+// and the time, e.g. level05_2026-12-12_20-33-14.png.
+saveScreenshot = function
+	dir = file.child(env.HOME, "DailyPurge")
+	if not file.exists(dir) then file.makedir dir
+	if game.state == "title" then
+		what = "title"
+	else
+		what = "level" + ("0" + game.levelNum)[-2:]
+		if game.state != "playing" then what += "_" + game.state
+	end if
+	base = file.child(dir, what + "_" + dateTime.now("yyyy-MM-dd_HH-mm-ss"))
+	path = base + ".png"
+	n = 2
+	while file.exists(path)
+		path = base + "_" + n + ".png"
+		n += 1
+	end while
+	img = raylib.LoadImageFromTexture(canvas.texture)
+	raylib.ImageFlipVertical img
+	if raylib.ExportImage(img, path) then
+		print "Saved screenshot: " + path
+	else
+		print "Screenshot failed: couldn't write " + path
+	end if
+	raylib.UnloadImage img
+end function
+
 runGame = function
 	raylib.SetConfigFlags raylib.FLAG_WINDOW_RESIZABLE + raylib.FLAG_VSYNC_HINT
 	raylib.InitWindow 1600, 900, "A Very Gauntlet Christmas"
@@ -714,6 +743,7 @@ runGame = function
 		end if
 		game.update dt
 		render
+		if raylib.IsKeyPressed(raylib.KEY_F8) then saveScreenshot
 		frame += 1
 		if raylib.WindowShouldClose then break
 		if game.state == "title" and raylib.IsKeyPressed(raylib.KEY_ESCAPE) then break

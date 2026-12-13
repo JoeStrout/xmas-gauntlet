@@ -1428,7 +1428,7 @@ invisibleTest = function(g)
 	end for
 	hero.controls = saveControls
 	inside = floor(hero.x / T) == c and floor(hero.y / T) == r
-	shimmer = mapGet(lv.wallShimmer, k, 0) > raylib.GetTime
+	shimmer = lv.wallShimmer.get(k, 0) > raylib.GetTime
 	print "  invisible wall test: " + hero.hero.name + " walked into a ? wall: stopped " + (not inside) + ", shimmered " + shimmer
 	if inside then fail 6498, "a hero walked into an invisible wall"
 	if not shimmer then fail 6498, "an invisible wall didn't shimmer when bumped"

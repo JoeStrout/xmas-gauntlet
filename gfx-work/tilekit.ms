@@ -320,10 +320,10 @@ CHIPS = [[27, 4], [9, 24]]   // small pits (top) or notches (face edge)
 
 crackedWalls = function(opts=null)
 	if opts == null then opts = {}
-	dark = mapGet(opts, "dark", 0.55)
-	light = mapGet(opts, "light", 1.2)
-	crackColor = mapGet(opts, "crack", null)
-	wide = mapGet(opts, "wide", false)
+	dark = opts.get("dark", 0.55)
+	light = opts.get("light", 1.2)
+	crackColor = opts.get("crack", null)
+	wide = opts.get("wide", false)
 	// copy the walls
 	for piece in range(0, WALL_PIECES - 1)
 		for y in range(0, C - 1)
@@ -591,11 +591,11 @@ end function
 
 basicTheme = function(p)
 	standardFloors p.floor
-	w = simpleMaterial(p.wall, mapGet(p, "wallBrick", true), mapGet(p, "mortar", null), mapGet(p, "cap", null))
+	w = simpleMaterial(p.wall, p.get("wallBrick", true), p.get("mortar", null), p.get("cap", null))
 	wallPieces WALL_ROW, w
 	crackedWalls
-	shadows mapGet(p, "shadow", null)
-	standardDoors mapGet(p, "door", [120, 72, 32, 255]), mapGet(p, "trim", [235, 195, 60, 255])
+	shadows p.get("shadow", null)
+	standardDoors p.get("door", [120, 72, 32, 255]), p.get("trim", [235, 195, 60, 255])
 	standardExit
 	standardTeleporter p.floor
 	standardWeb

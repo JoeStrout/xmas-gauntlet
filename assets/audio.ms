@@ -67,7 +67,7 @@ end function
 
 // Play a sound effect.  pan: -1 (left) to 1 (right).
 play = function(name, volume=1, pan=0)
-	entry = mapGet(sfx, name)
+	entry = sfx.get(name)
 	if entry == null then return
 	snd = entry.sounds[entry.next]
 	entry.next = (entry.next + 1) % entry.sounds.len
@@ -122,7 +122,7 @@ end function
 // one at a time, in order; delay is a pause (in seconds) before this one
 // starts, after any line ahead of it has finished.
 say = function(lineId, heroName=null, delay=0)
-	caption = mapGet(VOICE_LINES, lineId, lineId)
+	caption = VOICE_LINES.get(lineId, lineId)
 	snd = 0
 	if heroName then
 		caption = caption.replace("{hero}", heroName)

@@ -26,7 +26,7 @@ its API is in `../raylib-miniscript/API_DOC.md`.
 
 - `main.ms`: the `game` global (state, lists of actors, camera, spatial grid), main loop, rendering to a 1920×1080 canvas
 - `config.ms`: tunable constants
-- `util.ms`: installs `min`, `max`, `mapGet` as globals
+- `util.ms`: installs `min`, `max` as globals, and imports `mapUtil` (`map.get(key, default)`)
 - `sprites.ms`: sprite sheet layouts (shared with the art tool) and drawing
 - `input.ms`: per-hero controls (gamepad plus optional keyboard)
 - `audio.ms`: sound effects, voice lines with captions, music
@@ -34,11 +34,12 @@ its API is in `../raylib-miniscript/API_DOC.md`.
 - `dungeon.ms`: level file parsing, tile queries, tile drawing (each level's `;theme:` picks its tile sheet)
 - `actors.ms`: players, enemies, generators, shots, items, effects. Collision uses a Gauntlet-style occupancy grid (`Actor.blockerAt`, `claimCells`, `tryMove`): always move actors with `tryMove` or `place`, and call `releaseCells` when one leaves play, or the grid goes stale. The headless test checks the grid's invariants.
 - `hud.ms`: status panel and on-screen messages
+- `lib/`: modules copied from the engine's standard library (`../raylib-miniscript/assets/lib`), e.g. `dateTime` (clock: `dateTime.now(format)`) and `mapUtil`; copy in others as needed. `import` finds them here because the `raylib-miniscript` symlink makes `$MS_EXE_DIR/assets/lib` this folder.
 - `levels/levelNN.txt`: ASCII maps (the legend, including `;define`, `;trap` and teleporter links, is in the header of `dungeon.ms`)
 
 ## MiniScript 2 gotchas found so far
 
-- No built-in `min`, `max`, `map.get`, `map.clear` or `string.trim`.
+- No built-in `min`, `max`, `map.get` (use `mapUtil`'s), `map.clear` or `string.trim`.
 - `continue` is a keyword, so `map.continue` doesn't parse; use `map["continue"]`.
 - `print a, b` treats `b` as the line delimiter, not a second value.
 - End scripts with `exit` so the window closes cleanly. A module that can also run on its own checks `refEquals(locals, globals)` and exits only in that branch.

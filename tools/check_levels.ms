@@ -71,7 +71,7 @@ end function
 exploreOnce = function(lv, info, keyCells, opened, sprung)
 	trapWallAt = {}
 	for plate in sprung.indexes
-		for w in mapGet(lv.trapWalls, plate, [])
+		for w in lv.trapWalls.get(plate, [])
 			trapWallAt[w[0] + "," + w[1]] = 1
 		end for
 	end for

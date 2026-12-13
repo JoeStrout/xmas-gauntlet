@@ -2001,7 +2001,7 @@ breakWall = function(col, row)
 	audio.playAt "wallBreak", x
 	addPoof x, y
 	k = col + "," + row
-	sp = mapGet(lv.hidden, k)
+	sp = lv.hidden.get(k)
 	if sp then
 		lv.hidden.remove k
 		spawnFor sp
@@ -2009,7 +2009,7 @@ breakWall = function(col, row)
 end function
 
 spawnFor = function(sp)
-	kind = mapGet(kinds, sp.kind)
+	kind = kinds.get(sp.kind)
 	if kind == null then
 		print "Unknown kind in level legend: " + sp.kind
 		return

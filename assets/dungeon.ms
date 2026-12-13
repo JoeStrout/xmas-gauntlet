@@ -255,7 +255,7 @@ load = function(path)
 				lv.trapWalls[trapWallChars[c]].push [col, row]
 				c = "#"
 			else if "#.DX%".indexOf(c) == null then
-				def = mapGet(legend, c)
+				def = legend.get(c)
 				if def == null then
 					print "Unknown map character '" + c + "' at " + col + "," + row + " in " + path + " (built in: # wall, % breakable wall, D door, X exit, @ start, 0-9 teleporters, ^ = traps, * lights, ? invisible wall; anything else needs a ;define line)"
 					c = "."
@@ -362,7 +362,7 @@ end function
 // Where teleporter pad `digit` sends you: the pad named in its link, or
 // else the nearest other pad.  Returns [col, row], or null if nowhere.
 Level.padDestination = function(digit)
-	b = mapGet(self.links, digit)
+	b = self.links.get(digit)
 	if b != null and self.pads.hasIndex(b) then return self.pads[b]
 	from = self.pads[digit]
 	best = null
@@ -428,7 +428,7 @@ end function
 
 // The trap (its plate character) whose plate is at (col, row), or null.
 Level.trapAt = function(col, row)
-	return mapGet(self.trapPlates, col + "," + row)
+	return self.trapPlates.get(col + "," + row)
 end function
 
 // Spring a trap: its walls vanish (any still standing), and all of its
@@ -438,7 +438,7 @@ Level.springTrap = function(plate)
 		if self.trapPlates[k] == plate then self.trapPlates.remove k
 	end for
 	opened = []
-	for w in mapGet(self.trapWalls, plate, [])
+	for w in self.trapWalls.get(plate, [])
 		if self.tile(w[0], w[1]) == "#" then
 			self.setTile w[0], w[1], "."
 			opened.push w
@@ -453,11 +453,11 @@ end function
 // inside; the caller should spawn anything in self.hidden there).
 Level.hitWall = function(col, row)
 	k = col + "," + row
-	self.wallHits[k] = mapGet(self.wallHits, k, 0) + 1
+	self.wallHits[k] = self.wallHits.get(k, 0) + 1
 	self.wallFlash[k] = raylib.GetTime + 0.12
 	if self.wallHits[k] < config.WALL_HITS then return false
 	self.wallHits.remove k
-	sp = mapGet(self.hidden, k)
+	sp = self.hidden.get(k)
 	if sp and GENERATOR_KINDS.hasIndex(sp.kind) then
 		self.setTile col, row, "G"
 	else
@@ -505,7 +505,7 @@ Level.drawWebs = function(camX, camY, viewW, viewH)
 		if x < camX - T or x > camX + viewW + T or y < camY - T or y > camY + viewH + T then continue
 		a = 120 + 135 * self.webs[k] / config.WEB_HP
 		tint = [255, 255, 255, a]
-		if mapGet(self.webFlash, k, 0) > now then tint = [255, 255, 160, 255]
+		if self.webFlash.get(k, 0) > now then tint = [255, 255, 160, 255]
 		sprites.drawScaled sheet, sprites.TILE_COLS.web, 0, x, y, scale, tint
 	end for
 end function
@@ -674,7 +674,7 @@ Level.draw = function(camX, camY, viewW, viewH)
 				sprites.drawAt sheet, (col * 7 + row * 13) % 4, 0, x, y
 				m = self.shadowMask(col, row)
 				if m then sprites.drawAt sheet, m, sprites.SHADOW_ROW, x, y
-				left = mapGet(self.wallShimmer, webKey(col, row), 0) - now
+				left = self.wallShimmer.get(webKey(col, row), 0) - now
 				if left > 0 then
 					f = left / config.INVISIBLE_SHIMMER_TIME
 					sheetRow = sprites.WALL_ROW
@@ -687,7 +687,7 @@ Level.draw = function(camX, camY, viewW, viewH)
 				self.drawWall col, row, x, y, sprites.WALL_ROW
 				continue
 			else if t == "%" then
-				flash = mapGet(self.wallFlash, col + "," + row, 0) > now
+				flash = self.wallFlash.get(col + "," + row, 0) > now
 				tint = null
 				if flash then tint = [255, 255, 160, 255]
 				self.drawWall col, row, x, y, sprites.BREAKABLE_ROW, tint

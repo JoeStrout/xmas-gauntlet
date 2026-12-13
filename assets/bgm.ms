@@ -37,6 +37,8 @@
 //     ./raylib-miniscript assets/bgm.ms --wav NAME OUT.wav [SECONDS]
 //                                                       (render to a file)
 
+import "mapUtil"   // map.get
+
 SAMPLE_RATE = 22050
 BUFFER_FRAMES = 2048    // samples per stream buffer (raylib keeps two)
 SAMPLES_PER_UPDATE = 512  // samples made ahead on each update call
@@ -334,8 +336,8 @@ parseMidi = function(path)
 		song.events.push [seconds, e[2], e[3], e[4], e[5]]
 		if e[2] == "on" then
 			c = e[3]
-			song.channels[c] = mapGetOr(song.channels, c, 0) + 1
-			pitchSum[c] = mapGetOr(pitchSum, c, 0) + e[4]
+			song.channels[c] = song.channels.get(c, 0) + 1
+			pitchSum[c] = pitchSum.get(c, 0) + e[4]
 			held += 1
 			if held > song.maxPolyphony then song.maxPolyphony = held
 		else if e[2] == "off" then
@@ -354,11 +356,6 @@ parseMidi = function(path)
 		end if
 	end for
 	return song
-end function
-
-mapGetOr = function(m, key, defaultValue)
-	if m.hasIndex(key) then return m[key]
-	return defaultValue
 end function
 
 //======================================================================
