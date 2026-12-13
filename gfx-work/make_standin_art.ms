@@ -121,10 +121,6 @@ pixel = function(x, y, c)
 	end if
 end function
 
-text = function(s, x, y, size, c)
-	raylib.ImageDrawText img, s, round(ox + x), round(oy + y), size, c
-end function
-
 // Orientation helper: point at (fwd, side) relative to (cx, cy), where fwd
 // runs along the facing vector v and side runs to its right.
 orient = function(cx, cy, v, fwd, side)

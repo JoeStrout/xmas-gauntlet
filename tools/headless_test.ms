@@ -47,7 +47,7 @@ stubGraphics = function
 		end if
 	end for
 	for k in ["InitWindow", "SetConfigFlags", "SetExitKey", "SetTargetFPS",
-	  "ToggleBorderlessWindowed", "ToggleFullscreen", "ClearBackground", "SetTextureFilter",
+	  "ToggleBorderlessWindowed", "ToggleFullscreen", "ClearBackground", "SetTextureFilter", "GenTextureMipmaps",
 	  "rlSetBlendFactorsSeparate"]
 		raylib[k] = @stub
 	end for
@@ -55,6 +55,13 @@ stubGraphics = function
 	raylib.LoadTexture = function(path)
 		if not file.exists(path) then print "MISSING TEXTURE: " + path
 		return {"width":32, "height":32, "path":path}
+	end function
+	raylib.LoadFontEx = function(path, size)
+		if not file.exists(path) then print "MISSING FONT: " + path
+		return {"texture":{"width":512, "height":512}, "baseSize":size, "path":path}
+	end function
+	raylib.MeasureTextEx = function(font, s, size, spacing)
+		return {"x":s.len * size * 0.6, "y":size}
 	end function
 	raylib.LoadRenderTexture = function(w, h)
 		return {"texture":{"width":w, "height":h}}
@@ -70,8 +77,16 @@ if not VISUAL then
 	raylib.GetScreenWidth = function; return 1600; end function
 	raylib.GetScreenHeight = function; return 900; end function
 	raylib.WindowShouldClose = function; return false; end function
-	raylib.MeasureText = function(s, size); return s.len * size * 0.6; end function
 end if
+
+// Nothing should use raylib's built-in font: all text goes through fonts.ms.
+raylib.DrawText = function(s, x=0, y=0, size=0, color=null)
+	fail frameNum, "drew text in raylib's built-in font: " + s
+end function
+raylib.MeasureText = function(s, size=0)
+	fail frameNum, "measured text in raylib's built-in font: " + s
+	return 0
+end function
 
 saveShot = function(frame)
 	img = raylib.LoadImageFromTexture(canvas.texture)

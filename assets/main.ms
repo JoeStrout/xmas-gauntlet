@@ -17,6 +17,7 @@ import "audio"
 import "dungeon"
 import "actors"
 import "hud"
+import "fonts"
 import "dateTime"
 
 ASSETS = env.MS_SCRIPT_DIR
@@ -588,10 +589,10 @@ drawWorld = function
 end function
 
 drawHighScores = function(cx, y)
-	hud.centerText "BEST SCORES", cx, y, 36, [255, 220, 120, 255]
+	fonts.drawCentered fonts.title, "Best Scores", cx, y, 36, [255, 220, 120, 255]
 	y += 50
 	for h in game.highScores[:8]
-		hud.centerText h.name.upper + "   " + h.score + "   (level " + h.level + ")", cx, y, 26, [220, 220, 230, 255]
+		fonts.drawCentered fonts.text, h.name.upper + "   " + h.score + "   (level " + h.level + ")", cx, y, 26, [220, 220, 230, 255]
 		y += 34
 	end for
 end function
@@ -626,17 +627,23 @@ drawTitle = function
 	raylib.DrawRectangleGradientV 0, 0, config.SCREEN_W, config.SCREEN_H, [10, 15, 40, 255], [30, 50, 90, 255]
 	drawSnow
 	cx = config.SCREEN_W / 2
-	hud.centerText "A VERY GAUNTLET", cx, 90, 110, [220, 40, 50, 255]
-	hud.centerText "CHRISTMAS", cx, 210, 140, [60, 190, 80, 255]
+	fonts.drawCentered fonts.title, "A Very Gauntlet", cx, 90, 110, [220, 40, 50, 255]
+	fonts.drawCentered fonts.title, "Christmas", cx, 210, 140, [60, 190, 80, 255]
 	beat = audio.musicBeat
 	for i in range(0, 3)
 		hero = actors.heroes[i]
 		x = config.SCREEN_W * (i + 1) / 5
 		pose = dancePose(i, beat)
 		sprites.drawScaled hero.sprite, pose.frame, pose.dir, x + pose.dx, 465 + pose.dy, 3.5
-		hud.centerText hero.name.upper, x, 600, 44, hero.color
-		if hud.blink then hud.centerText "PRESS FIRE", x, 655, 30, [255, 255, 255, 255]
-		hud.centerText input.heroControls[i].describe, x, 700, 18, [170, 180, 190, 255]
+		fonts.drawCentered fonts.title, hero.name, x, 600, 44, hero.color
+		if hud.blink then fonts.drawCentered fonts.text, "PRESS FIRE", x, 655, 30, [255, 255, 255, 255]
+		// the controls, on two lines ("Gamepad 1" / "or WASD, ..."), to fit the column
+		lines = input.heroControls[i].describe.split(" or ")
+		for j in lines.indexes
+			s = lines[j]
+			if j > 0 then s = "or " + s
+			fonts.drawCentered fonts.text, s, x, 700 + j * 26, 20, [170, 180, 190, 255]
+		end for
 	end for
 	if game.highScores then drawHighScores cx, 770
 end function
@@ -646,8 +653,8 @@ drawGameOver = function
 	raylib.DrawRectangle 0, 0, config.VIEW_W, config.VIEW_H, [0, 0, 0, 160]
 	drawSnow 160
 	cx = config.VIEW_W / 2
-	hud.centerText "GAME OVER", cx, 220, 120, [220, 40, 50, 255]
-	hud.centerText "Merry Christmas!", cx, 350, 50, [60, 190, 80, 255]
+	fonts.drawCentered fonts.title, "Game Over", cx, 220, 120, [220, 40, 50, 255]
+	fonts.drawCentered fonts.title, "Merry Christmas!", cx, 350, 50, [60, 190, 80, 255]
 	drawHighScores cx, 470
 	hud.draw
 end function
@@ -732,6 +739,7 @@ runGame = function
 	globals.canvas = raylib.LoadRenderTexture(config.SCREEN_W, config.SCREEN_H)
 	raylib.SetTextureFilter canvas.texture, raylib.TEXTURE_FILTER_BILINEAR
 	sprites.loadAll ASSETS
+	fonts.load ASSETS
 	audio.init ASSETS
 	loadHighScores
 	audio.playMusic config.TITLE_MUSIC

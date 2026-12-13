@@ -950,6 +950,8 @@ jukebox = function
 	raylib.SetConfigFlags raylib.FLAG_WINDOW_RESIZABLE + raylib.FLAG_VSYNC_HINT
 	raylib.InitWindow 900, 640, "bgm jukebox"
 	raylib.SetTargetFPS 60
+	import "fonts"
+	fonts.load env.MS_SCRIPT_DIR
 	sel = 0
 	peakList = []
 	bg = [20, 30, 48, 255]
@@ -991,8 +993,8 @@ jukebox = function
 
 		raylib.BeginDrawing
 		raylib.ClearBackground bg
-		raylib.DrawText "Christmas Chiptune Jukebox", 30, 20, 30, snow
-		raylib.DrawText "Up/Down: choose   Enter/A: play or pause   S/B: stop   R: restart   W/Y: waveform   -/+: volume   [/]: tempo   Esc: quit", 30, 58, 10, dim
+		fonts.draw fonts.text, "Christmas Chiptune Jukebox", 30, 20, 30, snow
+		fonts.draw fonts.text, "Up/Down: choose   Enter/A: play or pause   S/B: stop   R: restart   W/Y: waveform   -/+: volume   [/]: tempo   Esc: quit", 30, 58, 10, dim
 		top = 90
 		rowH = 32
 		for i in names.indexes
@@ -1004,26 +1006,26 @@ jukebox = function
 				col = green
 				if paused then mark = "|| " else mark = ">  "
 			end if
-			raylib.DrawText mark + names[i], 30, y, 22, col
+			fonts.draw fonts.text, mark + names[i], 30, y, 22, col
 		end for
 		x = 450
-		raylib.DrawText "Waveform: " + waveMode, x, top, 20, snow
-		raylib.DrawText "Volume: " + round(volume * 100) + "%      Tempo: " + round(synth.tempo * 100) + "%", x, top + 30, 20, snow
+		fonts.draw fonts.text, "Waveform: " + waveMode, x, top, 20, snow
+		fonts.draw fonts.text, "Volume: " + round(volume * 100) + "%      Tempo: " + round(synth.tempo * 100) + "%", x, top + 30, 20, snow
 		if current then
-			raylib.DrawText "Now playing: " + current.name, x, top + 80, 20, green
-			raylib.DrawText formatTime(position) + " / " + formatTime(current.length), x, top + 110, 20, snow
+			fonts.draw fonts.text, "Now playing: " + current.name, x, top + 80, 20, green
+			fonts.draw fonts.text, formatTime(position) + " / " + formatTime(current.length), x, top + 110, 18, snow
 			barW = 400
 			raylib.DrawRectangle x, top + 140, barW, 8, hi
 			raylib.DrawRectangle x, top + 140, barW * min2(position / current.length, 1), 8, red
 			bi = beatInfo
-			raylib.DrawText "Measure " + (bi.measure + 1) + ", beat " + (floor(bi.beatInMeasure) + 1) + " of " + bi.perMeasure, x + 160, top + 110, 20, snow
+			fonts.draw fonts.text, "Measure " + (bi.measure + 1) + ", beat " + (floor(bi.beatInMeasure) + 1) + " of " + bi.perMeasure, x + 140, top + 111, 16, snow
 			for b in range(0, bi.perMeasure - 1)
 				c = hi
 				if b == floor(bi.beatInMeasure) then c = raylib.ColorAlpha(green, 1 - (bi.beatInMeasure % 1) * 0.7)
 				raylib.DrawRectangle x + 400 + b * 22, top + 112, 16, 16, c
 			end for
-			raylib.DrawText "Voices: " + synth.voices.len + " / " + MAX_VOICES + "   (song max " + current.maxPolyphony + ")", x, top + 165, 18, dim
-			raylib.DrawText "Synth time (worst frame, last second): " + round(maxOf(peakList), 2) + " ms", x, top + 190, 18, dim
+			fonts.draw fonts.text, "Voices: " + synth.voices.len + " / " + MAX_VOICES + "   (song max " + current.maxPolyphony + ")", x, top + 165, 16, dim
+			fonts.draw fonts.text, "Worst synth time (last second): " + round(maxOf(peakList), 2) + " ms", x, top + 190, 16, dim
 			// active notes, as bars on a keyboard-like strip
 			stripY = top + 240
 			raylib.DrawRectangle x, stripY, barW, 160, [10, 16, 28, 255]
@@ -1041,7 +1043,7 @@ jukebox = function
 			for tn in current.trackNames
 				if tn and names2.indexOf(tn) == null then names2.push tn
 			end for
-			if names2 then raylib.DrawText names2.join(" / ")[:50], x, stripY + 175, 14, dim
+			if names2 then fonts.draw fonts.text, names2.join(" / ")[:50], x, stripY + 175, 14, dim
 		end if
 		raylib.EndDrawing
 		yield

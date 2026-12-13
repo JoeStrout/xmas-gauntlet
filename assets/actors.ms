@@ -649,8 +649,7 @@ drawItMarker = function(x, y)
 		c = IT_COLOR
 		if pass then c = IT_SHADOW
 		raylib.DrawTriangle [x - 4 + pass, y - 5 + pass], [x + pass, y + pass], [x + 4 + pass, y - 5 + pass], c
-		w = raylib.MeasureText("IT", 10)
-		raylib.DrawText "IT", x - w / 2 + pass, y - 16 + pass, 10, c
+		fonts.drawCentered fonts.text, "IT", x + pass, y - 16 + pass, 10, c
 	end for
 end function
 
@@ -1937,8 +1936,7 @@ FloatText = new Effect
 FloatText.draw = function
 	f = self.age / self.life
 	c = [self.color[0], self.color[1], self.color[2], 255 * (1 - f * f)]
-	w = raylib.MeasureText(self.text, 10)
-	raylib.DrawText self.text, self.x - w / 2, self.y - f * 24, 10, c
+	fonts.drawCentered fonts.text, self.text, self.x, self.y - f * 24, 10, c
 end function
 
 addFloatText = function(x, y, text, color)
