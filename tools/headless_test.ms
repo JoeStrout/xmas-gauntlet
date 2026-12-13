@@ -48,7 +48,7 @@ stubGraphics = function
 	end for
 	for k in ["InitWindow", "SetConfigFlags", "SetExitKey", "SetTargetFPS",
 	  "ToggleBorderlessWindowed", "ToggleFullscreen", "ClearBackground", "SetTextureFilter", "GenTextureMipmaps",
-	  "rlSetBlendFactorsSeparate"]
+	  "rlSetBlendFactorsSeparate", "SetGamepadMappings"]
 		raylib[k] = @stub
 	end for
 
@@ -1557,10 +1557,13 @@ globals.testDriver = function(frame)
 	if frame == 0 then
 		globals.heroKeys = input.keySets
 		globals.startTime = time
+		config.START_COUNTDOWN = 0.05   // (3 frames: the title screen waits for more players)
 	end if
 	g = globals.game
 	if frame == 5 then checkMusic g, config.TITLE_MUSIC
-	if frame == 10 then press heroKeys[0].fire      // Warrior joins (starts the game)
+	if frame == 10 then press heroKeys[0].fire      // Warrior joins (starts the countdown)
+	if frame == 11 and g.state != "title" then fail frame, "game started without a countdown"
+	if frame == 16 and g.state != "playing" then fail frame, "countdown didn't start the game"
 	if frame == 20 then press heroKeys[1].fire      // Valkyrie joins
 	if frame >= 30 and frame < 200 then keysDown[heroKeys[0].right] = 1
 	if frame == 200 then keysDown.remove heroKeys[0].right

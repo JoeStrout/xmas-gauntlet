@@ -17,10 +17,10 @@ WORLD_VIEW_H = VIEW_H / ZOOM    // (16.9 tiles)
 BODY_HALF = 12                  // half-size of a character's collision box
                                 // (24x24, in 32x32 grid cells)
 
-// Which gamepad (by raylib index) controls each hero, in hero order:
-// Warrior, Valkyrie, Wizard, Elf.
-HERO_GAMEPAD = [0, 1, 2, 3]
+// Players claim heroes with any gamepad on the title screen (see joining.ms).
 KEYBOARD_CONTROLS = true        // also allow keyboard control (for testing)
+START_COUNTDOWN = 10            // seconds the title screen waits for more players,
+                                // once everyone choosing a hero has claimed one
 
 START_LIVES = 12        // shared pool of lives, regardless of player count
 START_HEALTH = 700      // health on joining or continuing

@@ -12,6 +12,7 @@ From this folder:
 - `./raylib-miniscript tools/headless_test.ms [frames] [seed]`: run game logic with no window, using stubbed drawing and scripted/random input. Run this after code changes.
 - `./raylib-miniscript tools/headless_test.ms 1600 1 --visual DIR`: the same scripted input, but with a real window, saving 1920×1080 screenshots to DIR (use the scratchpad). Use this to check rendering.
 - `./raylib-miniscript tools/check_levels.ms [level]`: check that no level can trap the players, whatever doors they spend their keys on. Run this after editing a level.
+- `./raylib-miniscript tools/inputCheck.ms`: watch all gamepads and report each button press or axis push (gamepad index, button/axis number and raylib name), in the window and the terminal
 - `./raylib-miniscript gfx-work/make_standin_art.ms`: regenerate stand-in sprite sheets for characters, items, shots and effects (no window needed)
 - `./raylib-miniscript gfx-work/tiles/THEME.ms`: regenerate one theme's tile sheet, `assets/sprites/tiles_THEME.png` (themes: `sprites.THEME_NAMES`; shared code in `gfx-work/tilekit.ms`)
 - `./raylib-miniscript gfx-work/preview_tiles.ms THEME OUT.png` (or `all OUTDIR`): draw a test map in a theme's tiles, with some characters for scale (use the scratchpad)
@@ -28,7 +29,8 @@ its API is in `../raylib-miniscript/API_DOC.md`.
 - `config.ms`: tunable constants
 - `util.ms`: installs `min`, `max` as globals, and imports `mapUtil` (`map.get(key, default)`)
 - `sprites.ms`: sprite sheet layouts (shared with the art tool) and drawing
-- `input.ms`: per-hero controls (gamepad plus optional keyboard)
+- `input.ms`: per-hero controls (the gamepad bound to that hero, plus optional keyboard), per-gamepad controls, and gamepad mappings for pads GLFW doesn't know
+- `joining.ms`: players claiming heroes with any gamepad (title-screen cursors and start countdown, mid-game joining)
 - `audio.ms`: sound effects, voice lines with captions, music
 - `bgm.ms`: background music synthesized live from MIDI files (`bgm.play name`, then `bgm.update` every frame); runs on its own as a jukebox
 - `dungeon.ms`: level file parsing, tile queries, tile drawing (each level's `;theme:` picks its tile sheet)

@@ -1161,9 +1161,7 @@ screenshotPath = function
 end function
 
 firePressed = function
-	for c in input.heroControls
-		if c.firePressed then return true
-	end for
+	if input.anyFirePressed then return true
 	return raylib.IsKeyPressed(raylib.KEY_ENTER) or raylib.IsKeyPressed(raylib.KEY_SPACE)
 end function
 

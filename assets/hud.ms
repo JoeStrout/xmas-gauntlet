@@ -43,12 +43,23 @@ drawHeroBox = function(heroIndex, y)
 	p = game.playerFor(heroIndex)
 	if p != null and p.isIt then drawItBadge X0 + W - 24, y + 14
 	if p == null then
-		if game.lives > 0 then
-			if blink then fonts.draw fonts.text, "PRESS FIRE TO JOIN", x, y + 70, 30, white
-		else
+		if game.lives <= 0 then
 			fonts.draw fonts.text, "NO LIVES LEFT", x, y + 70, 30, labelColor
+			return
 		end if
-		fonts.draw fonts.text, input.heroControls[heroIndex].describe, x, y + 120, 18, labelColor
+		// a frame for each joining player's cursor on this hero (joining.ms)
+		pads = joining.cursorsOn(heroIndex)
+		for k in pads.indexes
+			inset = 4 + k * 7
+			r = [X0 + 8 + inset, y + 4 + inset, W - 16 - inset * 2, BOX_H - 8 - inset * 2]
+			raylib.DrawRectangleLinesEx r, 4, joining.CURSOR_COLORS[pads[k]]
+		end for
+		if blink then fonts.draw fonts.text, "PRESS FIRE TO JOIN", x, y + 70, 30, white
+		if pads then
+			fonts.draw fonts.text, "LEFT/RIGHT TO CHOOSE", x, y + 120, 18, labelColor
+		else if input.heroControls[heroIndex].keys then
+			fonts.draw fonts.text, "Keys: " + input.heroControls[heroIndex].keys.label, x, y + 120, 18, labelColor
+		end if
 		return
 	end if
 	fonts.draw fonts.text, "SCORE", x, y + 58, 20, labelColor

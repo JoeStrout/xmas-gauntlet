@@ -20,6 +20,7 @@ import "hud"
 import "fonts"
 import "dateTime"
 import "ending"
+import "joining"
 
 ASSETS = env.MS_SCRIPT_DIR
 
@@ -76,7 +77,8 @@ game.levelTime = 0     // seconds spent on the current level
 game.itPlayer = null   // the hero who is "It" (every monster goes after them), or null
 game.itFrom = null     // who just passed It on (can't be tagged back until clear of It)
 game.highScores = []
-game.finalScores = []  // for the ending: {name, score, color} per player
+game.finalScores = []  // for the ending: {name, score, color} per hero
+game.heroScores = {}   // heroIndex -> score of that hero's last run this game (once it has left play)
 game.stats = {}      // this level's difficulty numbers (see newStats)
 game.occ = []        // occupancy grid: who holds each map cell (or null)
 
@@ -220,20 +222,18 @@ end function
 //----------------------------------------------------------------------
 // Players joining and leaving
 
-game.checkJoins = function
-	for i in range(0, 3)
-		if self.playerFor(i) != null then continue
-		if not input.heroControls[i].firePressed then continue
-		if self.state == "title" then self.startGame
-		if self.state != "playing" or self.lives <= 0 then continue
-		self.lives -= 1
-		p = actors.makePlayer(i, 0, 0)
-		self.players.push p
-		self.placeNearTeam p
-		self.updateCamera
+// Hero heroIndex joins the game (taking a life); see joining.ms for how
+// players pick their heroes.
+game.joinHero = function(heroIndex, greet=true)
+	self.lives -= 1
+	p = actors.makePlayer(heroIndex, 0, 0)
+	self.players.push p
+	self.placeNearTeam p
+	self.updateCamera
+	if greet then
 		audio.play "join"
 		audio.say "welcome", p.hero.name
-	end for
+	end if
 end function
 
 game.playerOut = function(p)
@@ -241,6 +241,9 @@ game.playerOut = function(p)
 	if refEquals(p, self.itPlayer) then self.clearIt
 	p.state = "out"
 	self.recordScore p
+	// (each hero's score this game, for the ending's final scores; if a
+	// hero is knocked out and rejoins, the last run's score is the one kept)
+	self.heroScores[p.heroIndex] = p.score
 end function
 
 game.recordScore = function(p)
@@ -270,6 +273,7 @@ end function
 game.setState = function(s)
 	self.state = s
 	self.stateTime = 0
+	if s == "title" then joining.reset
 end function
 
 game.startGame = function
@@ -278,19 +282,29 @@ game.startGame = function
 	  config.ENEMY_DAMAGE_SCALE + ", ramp " + config.DAMAGE_RAMP + ", spawn ramp " +
 	  config.SPAWN_RAMP + ") ---"
 	self.players = []
+	self.heroScores = {}
 	self.loadLevel config.FIRST_LEVEL
 	self.setState "playing"
+	// (the heroes claimed on the title screen; they were greeted then)
+	for i in joining.claimedHeroes
+		self.joinHero i, false
+	end for
+	joining.started
 end function
 
 // The players made it out of the last level: on to the ending screen
-// (runGame shows it), with the scores of everyone still in the game.
+// (runGame shows it), with every hero's score this game, including those
+// knocked out along the way.
 game.winGame = function
-	self.finalScores = []
 	for p in self.players
-		self.finalScores.push {"name":p.hero.name, "score":p.score, "color":p.hero.color}
 		if p.state != "out" then self.playerOut p
 	end for
 	self.players = []
+	self.finalScores = []
+	for i in self.heroScores.indexes
+		h = actors.heroes[i]
+		self.finalScores.push {"name":h.name, "score":self.heroScores[i], "color":h.color}
+	end for
 	self.setState "ending"
 end function
 
@@ -465,7 +479,7 @@ removeDead = function(list)
 end function
 
 game.updatePlaying = function(dt)
-	self.checkJoins
+	joining.updatePlaying dt
 	self.updateLevelTimer dt
 	for p in self.players
 		p.update dt
@@ -527,17 +541,13 @@ game.update = function(dt)
 	audio.update dt
 	updateSnow dt
 	if self.state == "title" then
-		self.checkJoins
+		if joining.updateTitle(dt) then self.startGame
 	else if self.state == "playing" then
 		self.updatePlaying dt
 		if raylib.IsKeyPressed(raylib.KEY_ESCAPE) then self.endGame
 	else if self.state == "gameover" then
 		if self.stateTime > 8 then self.setState "title"
-		if self.stateTime > 2 then
-			for ctl in input.heroControls
-				if ctl.firePressed then self.setState "title"
-			end for
-		end if
+		if self.stateTime > 2 and input.anyFirePressed then self.setState "title"
 	end if
 end function
 
@@ -615,10 +625,10 @@ drawWorld = function
 	hud.drawOverlay
 end function
 
-drawHighScores = function(cx, y)
+drawHighScores = function(cx, y, count=8)
 	fonts.drawCentered fonts.title, "Best Scores", cx, y, 36, [255, 220, 120, 255]
 	y += 50
-	for h in game.highScores[:8]
+	for h in game.highScores[:count]
 		fonts.drawCentered fonts.text, h.name.upper + "   " + h.score + "   (level " + h.level + ")", cx, y, 26, [220, 220, 230, 255]
 		y += 34
 	end for
@@ -657,22 +667,40 @@ drawTitle = function
 	fonts.drawCentered fonts.title, "A Very Gauntlet", cx, 90, 110, [220, 40, 50, 255]
 	fonts.drawCentered fonts.title, "Christmas", cx, 210, 140, [60, 190, 80, 255]
 	beat = audio.musicBeat
+	white = [255, 255, 255, 255]
+	gray = [170, 180, 190, 255]
 	for i in range(0, 3)
 		hero = actors.heroes[i]
+		c = hero.color
 		x = config.SCREEN_W * (i + 1) / 5
+		claimed = joining.heroClaimed(i)
+		// a claimed hero gets a glow behind it; each cursor on a hero, a frame
+		box = [x - 165, 372, 330, 330]
+		if claimed then raylib.DrawRectangleRounded box, 0.1, 12, [c[0], c[1], c[2], 70]
+		pads = joining.cursorsOn(i)
+		for k in pads.indexes
+			inset = k * 9
+			r = [box[0] + inset, box[1] + inset, box[2] - inset * 2, box[3] - inset * 2]
+			raylib.DrawRectangleLinesEx r, 5, joining.CURSOR_COLORS[pads[k]]
+		end for
 		pose = dancePose(i, beat)
 		sprites.drawScaled hero.sprite, pose.frame, pose.dir, x + pose.dx, 465 + pose.dy, 3.5
-		fonts.drawCentered fonts.title, hero.name, x, 600, 44, hero.color
-		if hud.blink then fonts.drawCentered fonts.text, "PRESS FIRE", x, 655, 30, [255, 255, 255, 255]
-		// the controls, on two lines ("Gamepad 1" / "or WASD, ..."), to fit the column
-		lines = input.heroControls[i].describe.split(" or ")
-		for j in lines.indexes
-			s = lines[j]
-			if j > 0 then s = "or " + s
-			fonts.drawCentered fonts.text, s, x, 700 + j * 26, 20, [170, 180, 190, 255]
-		end for
+		fonts.drawCentered fonts.title, hero.name, x, 590, 44, c
+		if claimed then
+			fonts.drawCentered fonts.text, "READY!", x, 645, 30, c
+		else if pads then
+			if hud.blink(3) then fonts.drawCentered fonts.text, "FIRE TO JOIN", x, 634, 26, white
+			fonts.drawCentered fonts.text, "LEFT/RIGHT TO CHOOSE", x, 662, 18, gray
+		end if
+		keys = input.heroControls[i].keys
+		if keys then fonts.drawCentered fonts.text, "Keys: " + keys.label, x, 712, 18, gray
 	end for
-	if game.highScores then drawHighScores cx, 770
+	if game.highScores then drawHighScores cx, 750, 6
+	if joining.countdown != null then
+		fonts.drawCentered fonts.text, "GAME STARTS IN: " + ceil(joining.countdown), cx, 1020, 40, [255, 220, 120, 255]
+	else if hud.blink then
+		fonts.drawCentered fonts.text, "PRESS ANY BUTTON TO JOIN", cx, 1024, 32, white
+	end if
 end function
 
 drawGameOver = function
@@ -762,6 +790,7 @@ runGame = function
 	raylib.InitWindow 1600, 900, "A Very Gauntlet Christmas"
 	raylib.SetExitKey 0
 	raylib.SetTargetFPS 60
+	input.installMappings
 	if config.FULLSCREEN then toggleFullscreen
 	globals.canvas = raylib.LoadRenderTexture(config.SCREEN_W, config.SCREEN_H)
 	raylib.SetTextureFilter canvas.texture, raylib.TEXTURE_FILTER_BILINEAR
