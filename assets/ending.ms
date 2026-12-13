@@ -5,10 +5,12 @@
 // From the game (with the window open and fonts and audio loaded):
 //
 //     import "ending"
-//     ending.main canvas, lines    // returns when a player presses fire
+//     ending.main canvas, scores   // returns when a player presses fire
 //
 //   canvas  the game's 1920x1080 render texture (or null to make one)
-//   lines   optional list of strings (e.g. scores), shown under "Merry"
+//   scores  list of {"name", "score", "color"}, one per player (color is
+//           optional); those with nonzero scores are listed, highest first,
+//           in a "FINAL SCORES" panel on the right
 //
 // Run on its own, to work on it:
 //
@@ -16,26 +18,32 @@
 //     ./raylib-miniscript assets/ending.ms --shot OUT.png [SECONDS]
 //          (save a screenshot after SECONDS, default 3, and quit)
 //
-// Keys: F8 saves a screenshot to ~/DailyPurge; F11 toggles fullscreen;
-// Esc (or fire, after a few seconds) leaves.
+// For the first MIN_TIME seconds, no button or key leaves (and "PRESS FIRE"
+// isn't shown); after that, fire or Esc does.  F8 saves a screenshot to
+// ~/DailyPurge; F11 toggles fullscreen.
 //
 // The tree, its decorations and the room are drawn once, into render
 // textures; each frame draws those, then the lights, star, train, smoke,
 // presents and snow on top.
 
-import "util"
-import "config"
-import "fonts"
-import "input"
-import "audio"
-import "dateTime"
+// In the game, this uses the game's own (global) modules, already set up;
+// importing them here would make fresh, unloaded copies.  Run on its own,
+// it imports them itself.
+if refEquals(locals, globals) then
+	import "util"
+	import "config"
+	import "fonts"
+	import "input"
+	import "audio"
+	import "dateTime"
+end if
 
 W = config.SCREEN_W
 H = config.SCREEN_H
 CX = W / 2
 
 MUSIC = "tannenbaum"
-MIN_TIME = 3          // seconds before fire leaves the screen
+MIN_TIME = 3          // seconds before fire (or Esc) leaves the screen
 
 //----------------------------------------------------------------------
 // Layout
@@ -153,6 +161,7 @@ drawRoom = function
 	raylib.DrawEllipse CX, TRACK_CY + 8, TRACK_RX + 96, TRACK_RY + 44, [120, 20, 32, 255]
 	raylib.DrawEllipse CX, TRACK_CY + 8, TRACK_RX + 40, TRACK_RY + 22, [140, 30, 40, 255]
 	raylib.DrawEllipseLines CX, TRACK_CY + 8, TRACK_RX + 70, TRACK_RY + 34, [200, 160, 70, 255]
+	drawFireplace
 	drawTrack
 end function
 
@@ -366,6 +375,177 @@ drawTree = function
 	for o in ornaments
 		if o.cane then drawCandyCane o.x, o.y else drawBauble o.x, o.y, o.r, o.color
 	end for
+end function
+
+//----------------------------------------------------------------------
+// The fireplace, on the wall left of the tree.  The bricks, mantel and
+// stockings are drawn once, with the room; the logs and fire every frame.
+//----------------------------------------------------------------------
+FP_X = 330            // center
+FP_LEFT = 150         // brick surround
+FP_RIGHT = 510
+FP_TOP = 470
+OPEN_HALF_W = 118     // the opening (arched at the top)
+OPEN_TOP = 560
+FIRE_Y = 668          // where the flames start (top of the log pile)
+// The heroes (as in actors.heroes), for their stockings and the sample scores
+HERO_NAMES = ["Warrior", "Valkyrie", "Wizard", "Elf"]
+HERO_COLORS = [[205, 40, 45, 255], [60, 110, 230, 255], [235, 200, 40, 255], [40, 170, 70, 255]]
+
+drawBricks = function(x0, y0, x1, y1, base)
+	raylib.DrawRectangle x0, y0, x1 - x0, y1 - y0, [70, 40, 36, 255]   // mortar
+	bw = 40
+	bh = 18
+	row = 0
+	for y in range(y0, y1 - 1, bh)
+		off = (row % 2) * bw / 2
+		for x in range(x0 - off, x1 - 1, bw)
+			l = max(x, x0) + 1.5
+			r = min(x + bw, x1) - 1.5
+			if r <= l then continue
+			c = shade(base, (rnd - 0.5) * 0.25)
+			raylib.DrawRectangleRec [l, y + 1.5, r - l, min(bh, y1 - y) - 3], c
+		end for
+		row += 1
+	end for
+end function
+
+drawStocking = function(x, c, toeLeft)
+	dir = 1
+	if toeLeft then dir = -1
+	top = FP_TOP + 6
+	raylib.DrawLineEx [x, FP_TOP - 2], [x, top + 4], 2, GOLD
+	raylib.DrawRectangleRec [x - 15, top + 14, 30, 62], c
+	raylib.DrawRectangleRounded [x - 15 + min(0, dir) * 22, top + 58, 52, 30], 0.9, 12, c
+	raylib.DrawRectangleRec [x - 15 + (dir < 0) * 15, top + 14, 15, 62], shade(c, -0.2)
+	raylib.DrawCircle x + dir * 30, top + 74, 8, [240, 240, 240, 255]   // toe
+	raylib.DrawRectangleRounded [x - 19, top + 2, 38, 18], 0.6, 8, [245, 245, 245, 255]   // cuff
+	for i in range(0, 4)
+		raylib.DrawCircle x - 16 + i * 8, top + 4, 4, [250, 250, 250, 255]
+	end for
+end function
+
+drawFireplace = function
+	// hearth: a stone slab on the floor, seen a little from above
+	quad [FP_LEFT - 20, FLOOR_Y], [FP_RIGHT + 20, FLOOR_Y], [FP_RIGHT + 40, FLOOR_Y + 34], [FP_LEFT - 40, FLOOR_Y + 34], [120, 112, 108, 255]
+	raylib.DrawRectangle FP_LEFT - 40, FLOOR_Y + 34, FP_RIGHT - FP_LEFT + 80, 8, [80, 74, 72, 255]
+	// brick surround and the opening
+	drawBricks FP_LEFT, FP_TOP, FP_RIGHT, FLOOR_Y, [150, 58, 44, 255]
+	raylib.DrawEllipse FP_X, OPEN_TOP, OPEN_HALF_W + 10, 42, [60, 34, 30, 255]
+	raylib.DrawRectangle FP_X - OPEN_HALF_W - 10, OPEN_TOP, OPEN_HALF_W * 2 + 20, FLOOR_Y - OPEN_TOP, [60, 34, 30, 255]
+	raylib.DrawEllipse FP_X, OPEN_TOP, OPEN_HALF_W, 34, [18, 10, 9, 255]
+	raylib.DrawRectangleGradientV FP_X - OPEN_HALF_W, OPEN_TOP, OPEN_HALF_W * 2, FLOOR_Y - OPEN_TOP, [18, 10, 9, 255], [44, 24, 18, 255]
+	// soot-dark bricks at the back of the firebox
+	for y in range(OPEN_TOP + 20, FLOOR_Y - 20, 18)
+		raylib.DrawRectangle FP_X - OPEN_HALF_W + 26, y, OPEN_HALF_W * 2 - 52, 1, [60, 34, 26, 255]
+	end for
+	// firebox floor, and its sides angling in
+	quad [FP_X - OPEN_HALF_W, FLOOR_Y], [FP_X - OPEN_HALF_W + 24, FLOOR_Y - 18], [FP_X + OPEN_HALF_W - 24, FLOOR_Y - 18], [FP_X + OPEN_HALF_W, FLOOR_Y], [36, 26, 22, 255]
+	// mantel
+	raylib.DrawRectangle FP_LEFT - 30, FP_TOP - 24, FP_RIGHT - FP_LEFT + 60, 26, [92, 54, 32, 255]
+	raylib.DrawRectangle FP_LEFT - 30, FP_TOP - 24, FP_RIGHT - FP_LEFT + 60, 5, [130, 82, 50, 255]
+	raylib.DrawRectangle FP_LEFT - 22, FP_TOP + 2, FP_RIGHT - FP_LEFT + 44, 6, [60, 34, 20, 255]
+	// stockings, one per hero
+	for i in HERO_COLORS.indexes
+		x = FP_LEFT + 45 + i * (FP_RIGHT - FP_LEFT - 90) / 3
+		drawStocking x, HERO_COLORS[i], i < 2
+	end for
+end function
+
+// Fire particles: {x, y, vx, vy, age, life, r, spark}
+fire = []
+fireTimer = 0
+
+updateFire = function(dt)
+	for i in range(fire.len - 1, 0, -1)
+		f = fire[i]
+		f.age += dt
+		if f.age >= f.life or f.y < OPEN_TOP - 20 then
+			fire.remove i
+			continue
+		end if
+		f.x += f.vx * dt + sin(f.age * 9 + f.phase) * 18 * dt
+		f.y += f.vy * dt
+		f.vx -= (f.x - FP_X) * 1.4 * dt   // flames lean in toward the middle
+	end for
+	outer.fireTimer += dt
+	while fireTimer > 0
+		outer.fireTimer -= 1 / 160
+		spark = rnd < 0.04
+		f = {"x":FP_X + (rnd - 0.5) * 150, "y":FIRE_Y + rnd * 10, "age":0, "phase":rnd * 6}
+		f.spark = spark
+		if spark then
+			f.vx = (rnd - 0.5) * 50
+			f.vy = -(140 + rnd * 80)
+			f.life = 0.6 + rnd * 0.5
+			f.r = 1.6
+		else
+			f.vx = (rnd - 0.5) * 20
+			f.vy = -(90 + rnd * 90)
+			f.life = 0.45 + rnd * 0.55
+			f.r = 11 + rnd * 9 - abs(f.x - FP_X) * 0.07   // (taller in the middle)
+		end if
+		fire.push f
+	end while
+end function
+
+FLAME_RAMP = [[255, 245, 190], [255, 200, 70], [245, 120, 25], [190, 45, 15], [90, 15, 10]]
+
+flameColor = function(frac, a)
+	x = clamp01(frac) * (FLAME_RAMP.len - 1)
+	i = min(floor(x), FLAME_RAMP.len - 2)
+	t = x - i
+	c0 = FLAME_RAMP[i]
+	c1 = FLAME_RAMP[i + 1]
+	return [lerp(c0[0], c1[0], t), lerp(c0[1], c1[1], t), lerp(c0[2], c1[2], t), 255 * clamp01(a)]
+end function
+
+drawLog = function(x, y, len, thick, ang, glow)
+	raylib.DrawRectanglePro [x, y, len, thick], [len / 2, thick / 2], ang, [74, 46, 28, 255]
+	raylib.DrawRectanglePro [x, y - thick * 0.22, len, thick * 0.25], [len / 2, thick * 0.125], ang, [96, 62, 38, 255]
+	a = ang * pi / 180
+	for side in [-1, 1]
+		ex = x + side * cos(a) * len / 2
+		ey = y + side * sin(a) * len / 2
+		raylib.DrawEllipse ex, ey, thick * 0.28, thick / 2, [168, 120, 76, 255]
+		raylib.DrawEllipse ex, ey, thick * 0.14, thick / 4, [130, 88, 52, 255]
+	end for
+	// glowing embers along the underside
+	raylib.BeginBlendMode raylib.BLEND_ADDITIVE
+	for k in range(-2, 2)
+		ex = x + cos(a) * k * len / 6
+		ey = y + sin(a) * k * len / 6 + thick * 0.35
+		raylib.DrawCircleGradient ex, ey, thick * 0.6, [255, 90, 20, 140 * glow], [255, 60, 10, 0]
+	end for
+	beginNormalBlend
+end function
+
+drawFire = function(t)
+	flick = 0.75 + 0.15 * sin(t * 13) + 0.1 * sin(t * 29 + 1)
+	// firelight on the wall, hearth and floor
+	raylib.BeginBlendMode raylib.BLEND_ADDITIVE
+	raylib.DrawCircleGradient FP_X, FIRE_Y, 380 * flick, [255, 130, 40, 55 * flick], [255, 100, 30, 0]
+	raylib.DrawCircleGradient FP_X, FIRE_Y - 10, 130, [255, 120, 30, 120 * flick], [255, 80, 20, 0]
+	beginNormalBlend
+	// grate and logs (the back one first, flames, then the front ones)
+	raylib.DrawRectangle FP_X - 80, FIRE_Y + 18, 160, 6, [20, 20, 22, 255]
+	for x in [FP_X - 70, FP_X + 66]
+		raylib.DrawRectangle x, FIRE_Y + 18, 6, FLOOR_Y - 18 - FIRE_Y - 6, [20, 20, 22, 255]
+	end for
+	drawLog FP_X + 6, FIRE_Y - 2, 150, 24, -4, flick
+	raylib.BeginBlendMode raylib.BLEND_ADDITIVE
+	for f in fire
+		frac = f.age / f.life
+		if f.spark then
+			raylib.DrawCircle f.x, f.y, f.r, flameColor(frac * 0.6, 1.2 - frac)
+		else
+			r = f.r * (1 - frac * 0.7)
+			raylib.DrawCircleGradient f.x, f.y, r, flameColor(frac, 0.75 * (1 - frac)), flameColor(frac + 0.2, 0)
+		end if
+	end for
+	beginNormalBlend
+	drawLog FP_X - 30, FIRE_Y + 12, 140, 26, 8, flick
+	drawLog FP_X + 40, FIRE_Y + 14, 130, 24, -10, flick
 end function
 
 //----------------------------------------------------------------------
@@ -829,18 +1009,57 @@ drawSnow = function
 	end for
 end function
 
-drawText = function(t, lines)
+// "1234567" -> "1,234,567"
+withCommas = function(n)
+	s = str(floor(n))
+	result = ""
+	while s.len > 3
+		result = "," + s[-3:] + result
+		s = s[:-3]
+	end while
+	return s + result
+end function
+
+// The players with nonzero scores, highest first.
+sortScores = function(scores)
+	result = []
+	if scores == null then return result
+	for e in scores
+		if e.score > 0 then result.push e
+	end for
+	result.sort "score", false
+	return result
+end function
+
+SCORE_PANEL_X = W - 330      // center
+SCORE_PANEL_Y = 290          // top
+SCORE_PANEL_W = 400
+SCORE_ROW_H = 50
+
+drawScores = function
+	if not finalScores then return
+	h = 78 + finalScores.len * SCORE_ROW_H
+	x0 = SCORE_PANEL_X - SCORE_PANEL_W / 2
+	rec = [x0, SCORE_PANEL_Y, SCORE_PANEL_W, h]
+	raylib.DrawRectangleRounded rec, 0.12, 12, [10, 14, 30, 200]
+	raylib.DrawRectangleRoundedLinesEx rec, 0.12, 12, 3, GOLD
+	fonts.drawCentered fonts.text, "FINAL SCORES", SCORE_PANEL_X, SCORE_PANEL_Y + 18, 32, GOLD
+	raylib.DrawRectangle x0 + 30, SCORE_PANEL_Y + 60, SCORE_PANEL_W - 60, 2, alpha(GOLD, 0.6)
+	y = SCORE_PANEL_Y + 76
+	for e in finalScores
+		c = e.get("color", [235, 230, 210, 255])
+		fonts.draw fonts.text, e.name.upper, x0 + 30, y, 28, c
+		num = withCommas(e.score)
+		fonts.draw fonts.text, num, x0 + SCORE_PANEL_W - 30 - fonts.width(fonts.text, num, 28), y, 28, [240, 240, 240, 255]
+		y += SCORE_ROW_H
+	end for
+end function
+
+drawText = function(t)
 	fonts.drawCentered fonts.title, "Merry", 330, 120, 140, [30, 10, 10, 160]
 	fonts.drawCentered fonts.title, "Merry", 324, 114, 140, [220, 40, 50, 255]
 	fonts.drawCentered fonts.title, "Christmas!", W - 330, 120, 140, [10, 30, 10, 160]
 	fonts.drawCentered fonts.title, "Christmas!", W - 336, 114, 140, [60, 190, 80, 255]
-	if lines then
-		y = 320
-		for s in lines
-			fonts.drawCentered fonts.text, s, 330, y, 28, [235, 230, 210, 255]
-			y += 40
-		end for
-	end if
 	if t > MIN_TIME and (t * 2) % 2 < 1.4 then
 		fonts.drawCentered fonts.text, "PRESS FIRE", CX, 1032, 30, [255, 255, 255, 255]
 	end if
@@ -857,6 +1076,7 @@ presents = [[], []]
 smoke = []
 puffTimer = 0
 snow = []
+finalScores = []
 
 // Make (or remake) everything drawn once.  Call with the window open.
 setup = function
@@ -866,6 +1086,7 @@ setup = function
 	outer.presents = makePresents
 	outer.snow = makeSnow
 	outer.smoke = []
+	outer.fire = []
 	if roomRT == null then outer.roomRT = raylib.LoadRenderTexture(W, H)
 	if treeRT == null then outer.treeRT = raylib.LoadRenderTexture(W, H)
 	raylib.BeginTextureMode roomRT
@@ -883,10 +1104,11 @@ setup = function
 	raylib.SetTextureFilter treeRT.texture, raylib.TEXTURE_FILTER_BILINEAR
 end function
 
-drawScene = function(t, lines)
+drawScene = function(t)
 	raylib.ClearBackground raylib.BLACK
 	beginNormalBlend
 	drawTarget roomRT
+	drawFire t
 	cars = trainCars(-t * TRAIN_SPEED + 2.2)
 	crank = t * TRAIN_SPEED * TRACK_RX / (13 * TRAIN_SCALE)   // (wheels roll toward +u: clockwise as seen with the car facing right)
 	drawTrain cars, false, crank
@@ -903,8 +1125,9 @@ drawScene = function(t, lines)
 	for p in presents[1]
 		drawPresent p
 	end for
-	drawText t, lines
+	drawText t
 	drawSnow
+	drawScores   // (over the snow, so flakes don't speckle the text)
 	raylib.EndBlendMode
 end function
 
@@ -944,9 +1167,10 @@ firePressed = function
 	return raylib.IsKeyPressed(raylib.KEY_ENTER) or raylib.IsKeyPressed(raylib.KEY_SPACE)
 end function
 
-// Show the ending until a player presses fire (after MIN_TIME), or Esc.
+// Show the ending until a player presses fire or Esc (after MIN_TIME).
 // shotPath/shotTime: save a screenshot at that time and return (for testing).
-main = function(canvas=null, lines=null, shotPath=null, shotTime=3)
+main = function(canvas=null, scores=null, shotPath=null, shotTime=3)
+	outer.finalScores = sortScores(scores)
 	if canvas == null then canvas = raylib.LoadRenderTexture(W, H)
 	setup
 	audio.playMusic MUSIC
@@ -958,8 +1182,9 @@ main = function(canvas=null, lines=null, shotPath=null, shotTime=3)
 		updateLights t, dt
 		updateSmoke dt, trainCars(-t * TRAIN_SPEED + 2.2)[0]
 		updateSnow dt
+		updateFire dt
 		raylib.BeginTextureMode canvas
-		drawScene t, lines
+		drawScene t
 		raylib.EndTextureMode
 		present canvas
 		if shotPath and t >= shotTime then
@@ -968,8 +1193,8 @@ main = function(canvas=null, lines=null, shotPath=null, shotTime=3)
 		end if
 		if raylib.IsKeyPressed(raylib.KEY_F8) then saveImage canvas, screenshotPath
 		if raylib.IsKeyPressed(raylib.KEY_F11) then raylib.ToggleBorderlessWindowed
-		if raylib.WindowShouldClose or raylib.IsKeyPressed(raylib.KEY_ESCAPE) then break
-		if t > MIN_TIME and firePressed then break
+		if raylib.WindowShouldClose then break
+		if t > MIN_TIME and (firePressed or raylib.IsKeyPressed(raylib.KEY_ESCAPE)) then break
 		yield
 	end while
 end function
@@ -992,7 +1217,11 @@ if refEquals(locals, globals) then
 	raylib.SetTargetFPS 60
 	fonts.load ASSETS
 	audio.init ASSETS
-	main null, ["Score: 123,456", "(sample lines)"], shotPath, shotTime
+	scores = []   // (random ones, for trying it out)
+	for i in HERO_NAMES.indexes
+		scores.push {"name":HERO_NAMES[i], "score":floor(10000 + rnd * 990001), "color":HERO_COLORS[i]}
+	end for
+	main null, scores, shotPath, shotTime
 	audio.stopMusic
 	exit
 end if

@@ -19,6 +19,7 @@ import "actors"
 import "hud"
 import "fonts"
 import "dateTime"
+import "ending"
 
 ASSETS = env.MS_SCRIPT_DIR
 
@@ -53,7 +54,7 @@ if not globals.hasIndex("DIFFICULTY_LOG_FILE") then DIFFICULTY_LOG_FILE = file.c
 // Game state
 //======================================================================
 game = {}
-game.state = "title"     // "title", "playing", or "gameover"
+game.state = "title"     // "title", "playing", "ending", or "gameover"
 game.stateTime = 0       // seconds in the current state
 game.paused = false      // (Tab pauses and unpauses a game in progress)
 game.lives = 0
@@ -75,6 +76,7 @@ game.levelTime = 0     // seconds spent on the current level
 game.itPlayer = null   // the hero who is "It" (every monster goes after them), or null
 game.itFrom = null     // who just passed It on (can't be tagged back until clear of It)
 game.highScores = []
+game.finalScores = []  // for the ending: {name, score, color} per player
 game.stats = {}      // this level's difficulty numbers (see newStats)
 game.occ = []        // occupancy grid: who holds each map cell (or null)
 
@@ -278,6 +280,25 @@ game.startGame = function
 	self.players = []
 	self.loadLevel config.FIRST_LEVEL
 	self.setState "playing"
+end function
+
+// The players made it out of the last level: on to the ending screen
+// (runGame shows it), with the scores of everyone still in the game.
+game.winGame = function
+	self.finalScores = []
+	for p in self.players
+		self.finalScores.push {"name":p.hero.name, "score":p.score, "color":p.hero.color}
+		if p.state != "out" then self.playerOut p
+	end for
+	self.players = []
+	self.setState "ending"
+end function
+
+// After the ending: back to the title screen (and its high scores).
+game.endingDone = function
+	self.finalScores = []
+	self.setState "title"
+	audio.playMusic config.TITLE_MUSIC
 end function
 
 game.setPaused = function(p)
@@ -485,6 +506,10 @@ game.updatePlaying = function(dt)
 		self.logLevel
 		dest = self.level.exitLock
 		if dest == null then dest = self.levelNum + 1
+		if not file.exists(levelPath(dest)) then
+			self.winGame
+			return
+		end if
 		self.loadLevel dest
 	end if
 	if not self.players then self.endGame
@@ -752,6 +777,11 @@ runGame = function
 			if testDriver(frame) then break
 		end if
 		game.update dt
+		if game.state == "ending" then
+			// (the ending runs its own loop; the headless test skips it)
+			if not globals.hasIndex("testDriver") then ending.main canvas, game.finalScores
+			game.endingDone
+		end if
 		render
 		if raylib.IsKeyPressed(raylib.KEY_F8) then saveScreenshot
 		frame += 1
