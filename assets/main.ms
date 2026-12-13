@@ -53,6 +53,7 @@ if not globals.hasIndex("DIFFICULTY_LOG_FILE") then DIFFICULTY_LOG_FILE = file.c
 game = {}
 game.state = "title"     // "title", "playing", or "gameover"
 game.stateTime = 0       // seconds in the current state
+game.paused = false      // (Tab pauses and unpauses a game in progress)
 game.lives = 0
 game.levelNum = 0
 game.level = null
@@ -192,9 +193,11 @@ game.spotIsFree = function(x, y)
 	return true
 end function
 
-// Put a (re)joining player next to a living teammate, or at a start spot.
-game.placeNearTeam = function(p)
-	anchor = null
+// Put a (re)joining player next to a living teammate.  With no teammate
+// alive, a player continuing comes back where they died (`fallback`), and
+// one joining starts at a start spot.
+game.placeNearTeam = function(p, fallback=null)
+	anchor = fallback
 	for other in self.players
 		if other.state == "alive" and other.id != p.id then
 			anchor = [other.x, other.y]
@@ -275,7 +278,14 @@ game.startGame = function
 	self.setState "playing"
 end function
 
+game.setPaused = function(p)
+	if p == self.paused then return
+	self.paused = p
+	if p then audio.pause else audio.resume
+end function
+
 game.endGame = function
+	self.setPaused false
 	self.logLevel "lost"
 	for p in self.players
 		if p.state != "out" then self.playerOut p
@@ -363,6 +373,7 @@ game.loadLevel = function(num)
 		if p.state == "exiting" or p.state == "exited" then p.state = "alive"
 		start = lv.starts[i % lv.starts.len]
 		p.claims = null   // (old level's claims are gone)
+		p.deathSpot = null
 		if p.state != "alive" then continue
 		spot = lv.openSpotNear(start[0], start[1], @self.spotIsFree)
 		p.place spot[0], spot[1]
@@ -476,6 +487,13 @@ game.updatePlaying = function(dt)
 end function
 
 game.update = function(dt)
+	if self.state == "playing" and raylib.IsKeyPressed(raylib.KEY_TAB) then
+		self.setPaused not self.paused
+	end if
+	if self.paused then
+		if raylib.IsKeyPressed(raylib.KEY_ESCAPE) then self.endGame
+		return
+	end if
 	self.stateTime += dt
 	audio.update dt
 	updateSnow dt
@@ -647,6 +665,7 @@ render = function
 	else if game.state == "playing" then
 		drawWorld
 		hud.draw
+		if game.paused then hud.drawPaused
 	else
 		drawGameOver
 	end if

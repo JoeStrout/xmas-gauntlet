@@ -9,6 +9,9 @@ This is a Christmas-themed Gauntlet clone, to be played by the family on Christm
 - Health slowly decays over time, and can be consumed by damage from enemies or environmental hazards.
 - When health reaches 0, if any lives are still available, that player gets a "Continue?" prompt, and has 10 seconds to choose "Yes" or they are out of the game.
   - If they choose Yes, the consume a shared life, and continue with full health and their previous score.
+  - The prompt appears 3 seconds after death (`CONTINUE_DELAY`), so a player still pounding the fire button doesn't continue by accident.
+  - A continuing player comes back next to a living teammate, or, if none is alive, where they died.
+- Tab pauses and unpauses the game (Esc still ends it).
   - If they choose No (or time out, or no life was available), then they are out of the game, and may get a high-score entry.
 
 ## Heroes (Players)

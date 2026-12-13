@@ -184,6 +184,8 @@ Player.keys = 0
 Player.potions = 0
 Player.state = "alive"    // "alive", "teleporting", "exiting", "exited", "continue", or "out"
 Player.continueTimer = 0
+Player.continueDelay = 0  // seconds before the "Continue?" prompt appears
+Player.deathSpot = null   // where we died on this level (where we continue, if alone)
 Player.fireCooldown = 0
 Player.meleeCooldown = 0
 Player.attackPose = 0
@@ -565,18 +567,26 @@ Player.die = function
 	if self.isIt then game.clearIt
 	self.health = 0
 	game.stats.deaths += 1
+	self.deathSpot = [self.x, self.y]
 	addPoof self.x, self.y
 	audio.playAt "playerDie", self.x
 	if game.lives > 0 then
 		self.state = "continue"
+		self.continueDelay = config.CONTINUE_DELAY
 		self.continueTimer = config.CONTINUE_TIME
-		audio.say "continue", self.hero.name
 	else
 		game.playerOut self
 	end if
 end function
 
+// After CONTINUE_DELAY seconds (when buttons do nothing), ask "Continue?"
+// for CONTINUE_TIME seconds.
 Player.updateContinue = function(dt)
+	if self.continueDelay > 0 then
+		self.continueDelay -= dt
+		if self.continueDelay <= 0 and game.lives > 0 then audio.say "continue", self.hero.name
+		if game.lives > 0 then return
+	end if
 	self.continueTimer -= dt
 	if game.lives > 0 and self.controls.firePressed then
 		game.lives -= 1
@@ -585,7 +595,7 @@ Player.updateContinue = function(dt)
 		self.keys = 0
 		self.warnedLow = false
 		self.warnedVeryLow = false
-		game.placeNearTeam self
+		game.placeNearTeam self, self.deathSpot
 		audio.play "continue"
 	else if self.controls.magicPressed or self.continueTimer <= 0 or game.lives <= 0 then
 		game.playerOut self

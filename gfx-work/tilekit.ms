@@ -309,6 +309,8 @@ end function
 //   dark:  how much a crack darkens what's under it (default 0.55)
 //   light: how much a crack's lit edge brightens it (default 1.2)
 //   crack: a color to draw cracks in instead of darkening (e.g. pale for ice)
+//   wide:  true for cracks 2 pixels wide (for dark or busy walls, where
+//          thin cracks get lost)
 CRACKS = [
   [[5,5], [8,7], [11,7], [14,10], [13,13], [17,16]],
   [[11,7], [13,4]],
@@ -321,6 +323,7 @@ crackedWalls = function(opts=null)
 	dark = mapGet(opts, "dark", 0.55)
 	light = mapGet(opts, "light", 1.2)
 	crackColor = mapGet(opts, "crack", null)
+	wide = mapGet(opts, "wide", false)
 	// copy the walls
 	for piece in range(0, WALL_PIECES - 1)
 		for y in range(0, C - 1)
@@ -339,7 +342,10 @@ crackedWalls = function(opts=null)
 			a = path[i - 1]; b = path[i]
 			n = max(abs(b[0] - a[0]), abs(b[1] - a[1]))
 			for k in range(0, n)
-				marks[round(a[0] + (b[0] - a[0]) * k / n) + "," + round(a[1] + (b[1] - a[1]) * k / n)] = 1
+				x = round(a[0] + (b[0] - a[0]) * k / n)
+				y = round(a[1] + (b[1] - a[1]) * k / n)
+				marks[x + "," + y] = 1
+				if wide then marks[(x + 1) + "," + y] = 1
 			end for
 		end for
 	end for

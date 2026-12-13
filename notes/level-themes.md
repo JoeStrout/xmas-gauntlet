@@ -32,7 +32,7 @@ The level gimmicks are deliberately kept within the existing or planned mechanic
 
 ## Level designs (2026-12-12)
 
-The 12 maps in `assets/levels/`. Difficulty climbs mostly through generator levels (all level 1 early on, mostly 2–3 by the end), less food, and more ways to get ambushed. Jack Frost first appears on level 4, and coal ("It") on level 4 too.
+The 12 maps in `assets/levels/`. Difficulty climbs mostly through generator levels, less food, and more ways to get ambushed. Level 1 (for learning the game) has only level-1 generators; after that the average generator level climbs about 1.4 (level 2), 1.7 (levels 3–5), 1.9 (level 6), 1.5 (level 7, a breather), then 2–2.4 for levels 8–12. Within a level, the stronger generators are mostly the ones farther from the start. Jack Frost first appears on level 4, and coal ("It") on level 4 too.
 
 Where the coal is: level 4, out in the middle of the snowfield (snowmen's coal); level 8, in the open cavern south of the central hoard (the Grinch's stolen coal); level 10, in the coal car, among the exploding goons; level 11, on the exit island; level 12, in the great hall below the throne room wings.
 

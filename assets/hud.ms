@@ -60,6 +60,7 @@ drawHeroBox = function(heroIndex, y)
 	raylib.DrawText "HEALTH", x + 230, y + 58, 20, labelColor
 	raylib.DrawText str(p.score), x, y + 80, 36, white
 	if p.state == "continue" then
+		if p.continueDelay > 0 then return
 		if blink(3) then raylib.DrawText "CONTINUE? " + ceil(p.continueTimer), x, y + 124, 36, white
 		raylib.DrawText "FIRE = YES      MAGIC = NO", x, y + 166, 20, labelColor
 		return
@@ -90,6 +91,14 @@ drawItBadge = function(right, y)
 end function
 
 // Messages drawn over the dungeon view (in screen coordinates).
+// The "PAUSED" screen, over the dungeon view.
+drawPaused = function
+	cx = config.VIEW_W / 2
+	raylib.DrawRectangle 0, 0, config.VIEW_W, config.VIEW_H, [0, 0, 20, 140]
+	centerText "PAUSED", cx, config.VIEW_H / 2 - 80, 110, [255, 255, 255, 255]
+	centerText "Tab to resume   (Esc ends the game)", cx, config.VIEW_H / 2 + 50, 32, [200, 210, 230, 255]
+end function
+
 drawOverlay = function
 	cx = config.VIEW_W / 2
 	if game.flash > 0 then

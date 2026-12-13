@@ -245,7 +245,7 @@ tk.wallPieces tk.WALL_ROW, wall
 //----------------------------------------------------------------------
 // Breakable walls: the walls above, cracked and chipped (see tilekit).
 
-tk.crackedWalls
+tk.crackedWalls {"wide": true, "dark": 0.3, "light": 1.6}   // (thin cracks get lost here)
 
 tk.shadows shadowCol
 

@@ -26,6 +26,8 @@ START_LIVES = 12        // shared pool of lives, regardless of player count
 START_HEALTH = 700      // health on joining or continuing
 HEALTH_DECAY = 1        // health lost per second, just for being alive
 CONTINUE_TIME = 10      // seconds to answer the "Continue?" prompt
+CONTINUE_DELAY = 3      // seconds after dying before that prompt appears (so a
+                        // player still pounding fire doesn't continue by accident)
 LOW_HEALTH = 200        // "needs food" warning threshold
 VERY_LOW_HEALTH = 100   // "about to die" warning threshold
 
@@ -36,9 +38,8 @@ ACTIVE_MARGIN = 64      // things this far (world units) outside the view still 
 
 // Difficulty.  Tuned so a team loses about one life per level on average
 // (12 shared lives, whatever the number of players).
-ENEMY_DAMAGE_SCALE = 2.5  // multiplies every monster hit on a player (before armor)
-DAMAGE_RAMP = 0.08        // ...and monsters hit this much harder on each later level
-                          //    (level 12 hits 1.88 times as hard as level 1)
+ENEMY_DAMAGE_SCALE = 3    // multiplies every monster hit on a player (before armor)
+DAMAGE_RAMP = 0.06        // ...increased by this much on each later level
 SPAWN_RAMP = 0.05         // generators spawn this much faster on each later level
 DIFFICULTY_LOG = true     // log health, food and damage at the end of each level
                           //    (to the terminal, and to assets/difficulty-log.txt)

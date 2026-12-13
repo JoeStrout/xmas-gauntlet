@@ -180,6 +180,17 @@ stopMusic = function
 	bgm.stop
 end function
 
+// Pause and resume the music (for the game's pause).
+pause = function
+	if music then raylib.PauseMusicStream music
+	bgm.pause
+end function
+
+resume = function
+	if music then raylib.ResumeMusicStream music
+	bgm.resume
+end function
+
 update = function(dt)
 	if music then raylib.UpdateMusicStream music
 	bgm.update

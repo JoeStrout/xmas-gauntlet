@@ -1088,7 +1088,19 @@ frostTest = function(g)
 		end if
 	end for
 	g.enemies = []
-	spot = lv.openSpotNear(hero.x + 2 * T, hero.y, @g.spotIsFree)
+	// two tiles from the hero, with open floor between (he doesn't pathfind)
+	hc = floor(hero.x / T); hr = floor(hero.y / T)
+	spot = null
+	for d in [[1,0], [-1,0], [0,1], [0,-1]]
+		c = hc + 2 * d[0]; r = hr + 2 * d[1]
+		if lv.isSolid(hc + d[0], hr + d[1]) or lv.isSolid(c, r) then continue
+		if g.occupant(hc + d[0], hr + d[1]) != null then continue
+		if g.spotIsFree((c + 0.5) * T, (r + 0.5) * T) then
+			spot = [(c + 0.5) * T, (r + 0.5) * T]
+			break
+		end if
+	end for
+	if spot == null then spot = lv.openSpotNear(hero.x + 2 * T, hero.y, @g.spotIsFree)
 	jf = (new actors.JackFrost).init(spot[0], spot[1]).setLevel(1)
 	jf.claimCells
 	g.enemies.push jf
@@ -1103,6 +1115,7 @@ frostTest = function(g)
 	lost = 1000 - hero.health
 	print "  frost test: drained " + round(lost, 1) + " from " + hero.hero.name + " in " + round(i / 60, 2) + " s; gone: " + jf.dead
 	if not jf.dead or abs(lost - config.FROST_DRAIN_TOTAL) > 0.01 then fail 6495, "Jack Frost didn't drain " + config.FROST_DRAIN_TOTAL + " and melt"
+	if not jf.dead then jf.releaseCells
 	// magic, even the weakest, destroys him
 	g.enemies = []
 	spot = lv.openSpotNear(hero.x + 3 * T, hero.y, @g.spotIsFree)
@@ -1434,6 +1447,34 @@ invisibleTest = function(g)
 	lv.setTile c, r, "."
 end function
 
+// Tab pauses the game (nothing moves, the level clock stops), and unpauses it.
+pauseTest = function(frame, g)
+	if frame == 2400 then press raylib.KEY_TAB
+	if frame == 2401 then
+		if not g.paused then fail frame, "Tab didn't pause"
+		globals.pauseClock = g.levelTime
+		globals.pauseSpots = []
+		for e in g.enemies
+			pauseSpots.push [e.x, e.y]
+		end for
+	end if
+	if frame == 2410 then
+		if g.levelTime != pauseClock then fail frame, "the level clock ran while paused"
+		for i in pauseSpots.indexes
+			if i >= g.enemies.len or g.enemies[i].x != pauseSpots[i][0] or g.enemies[i].y != pauseSpots[i][1] then
+				fail frame, "a monster moved while paused"
+				break
+			end if
+		end for
+		press raylib.KEY_TAB
+	end if
+	if frame == 2412 then
+		if g.paused then fail frame, "Tab didn't unpause"
+		if g.levelTime == pauseClock then fail frame, "the level clock didn't restart after unpausing"
+		print "  pause test: paused 9 frames with " + pauseSpots.len + " monsters; unpaused"
+	end if
+end function
+
 fail = function(frame, msg)
 	globals.violations += 1
 	if violations <= 10 then print "  GRID VIOLATION at frame " + frame + ": " + msg
@@ -1502,11 +1543,20 @@ globals.testDriver = function(frame)
 		g.players[0].potions = 3
 		g.players[0].keys = 2
 	end if
-	if frame == 1200 and g.players then g.players[0].health = 1   // force a death...
-	if frame == 1300 and g.players then press heroKeys[g.players[0].heroIndex].fire  // ...and continue
+	if frame == 1200 and g.players then g.players[0].die   // a death...
+	if frame == 1300 and g.players then press heroKeys[g.players[0].heroIndex].fire  // too soon to continue...
+	if frame == 1301 and g.players then
+		if g.players[0].state != "continue" then fail frame, "fire continued during the CONTINUE_DELAY"
+	end if
+	if frame == 1400 and g.players then press heroKeys[g.players[0].heroIndex].fire  // ...now continue
+	if frame == 1401 and g.players then
+		if g.players[0].state != "alive" then fail frame, "fire didn't continue after the CONTINUE_DELAY"
+		print "  continue test: " + g.players[0].hero.name + " continued at " + tileOf(g.players[0])
+	end if
 	if frame >= 1490 and frame <= 1700 then exitTest frame, g
 	if frame >= 1800 and frame <= 1935 then teleportTest frame, g
 	if frame == 2000 and g.players then g.players[-1].health = 1 // a death with no continue
+	if frame >= 2400 and frame <= 2420 and g.state == "playing" then pauseTest frame, g
 	if frame >= 2100 and frame <= 2170 then meleeGeneratorTest frame, g
 	if frame >= 2172 and frame <= 2199 then wallTest frame, g
 	if frame >= 2200 and frame <= 2320 then timeoutTest frame, g
