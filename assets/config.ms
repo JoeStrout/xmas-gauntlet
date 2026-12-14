@@ -21,9 +21,9 @@ BODY_HALF = 12                  // half-size of a character's collision box
 KEYBOARD_CONTROLS = true        // also allow keyboard control (for testing)
 START_COUNTDOWN = 10            // seconds the title screen waits for more players,
                                 // once everyone choosing a hero has claimed one
-HOWTO_IDLE_TIME = 20            // seconds of nobody joining on the title screen
+HOWTO_IDLE_TIME = 15            // seconds of nobody joining on the title screen
                                 // before it shows How to Play (see howto.ms)
-HOWTO_SHOW_TIME = 10            // seconds How to Play stays up (any button ends it)
+HOWTO_SHOW_TIME = 15            // seconds How to Play stays up (any button ends it)
 
 START_LIVES = 12        // shared pool of lives, regardless of player count
 START_HEALTH = 700      // health on joining or continuing
@@ -34,7 +34,7 @@ CONTINUE_DELAY = 3      // seconds after dying before that prompt appears (so a
 LOW_HEALTH = 200        // "needs food" warning threshold
 VERY_LOW_HEALTH = 100   // "about to die" warning threshold
 
-FOOD_HEALTH = 100       // health from cookies & milk
+FOOD_HEALTH = 200       // health from cookies & milk
 TREASURE_POINTS = 100   // points for picking up a present
 MAX_ENEMIES = 200       // generators stop spawning at this many enemies
 ACTIVE_MARGIN = 64      // things this far (world units) outside the view still act

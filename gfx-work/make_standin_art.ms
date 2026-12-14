@@ -607,7 +607,7 @@ end function
 
 drawSpider = function(dir, frame, c, lv)
 	v = sprites.dirVectors[dir]
-	leg = shade(c, 0.55)
+	leg = c
 	ellipse 16, 28, 10, 2, shadow
 	// eight legs, four a side, scuttling in alternate pairs
 	for i in range(0, 3)
