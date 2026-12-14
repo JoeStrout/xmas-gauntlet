@@ -103,7 +103,7 @@ Keys and doors work as in Gauntlet: a key opens a whole connected door and is us
 
 Players damage generators hand-to-hand by pushing against them, as well as by shooting them.
 
-Monsters and generators have levels 1–3. Hit points = level × hpPerLevel, and wounding something lowers its level. Generators spawn monsters of their current level, but only while on screen.
+Monsters and generators have levels 1–3. Hit points = level × hpPerLevel, and wounding something lowers its level. Generators spawn monsters of their current level, but only while on screen. Each level a hit removes scores the target's `points`, so a monster or generator is worth the same however it's worn down. A monster's level shows in the color of one feature, not in its overall shade: snow goon hat (black, green, red), mutant goon scarves (none, green, red), exploding goon vest (none, yellow, orange with reflective stripes), spider spot (none, green, red), gingerbread frosting (white, green, red), Grinch eyes (white, yellow, red), nutcracker coat (blue, green, red), toy soldier plume (white, green, red), gremlin ear insides (pink, green, red), bug shell spots (none, yellow, red).
 
 
 Health starts at 700 and drains 1 per second. Cookies & milk give +100, and presents give 100 points.

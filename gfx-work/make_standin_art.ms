@@ -328,11 +328,15 @@ for hero in sprites.HERO_NAMES
 end for
 
 //----------------------------------------------------------------------
-// Enemies (three monster levels side by side; higher levels are darker)
+// Enemies (three monster levels side by side).  Each drawer gets the
+// monster level, lv (1-3), shown by the color of one feature, with its own
+// three distinct colors per monster.
 
-levelShade = [1.15, 0.85, 0.6]
+levelShade = [1.15, 0.85, 0.6]   // (for generators)
+green = [40, 170, 60, 255]
+red = [215, 30, 40, 255]
 
-drawBug = function(dir, frame, c)
+drawBug = function(dir, frame, c, lv)
 	v = sprites.dirVectors[dir]
 	wig = [0, 2, -2][frame]
 	for i in [-1, 0, 1]
@@ -351,14 +355,26 @@ drawBug = function(dir, frame, c)
 	a = orient(16, 17, v, -9, 0)
 	b = orient(16, 17, v, 2, 0)
 	line a[0], a[1], b[0], b[1], 1, shade(c, 0.5)
+	// level: spots on its shell (none, yellow, red)
+	if lv > 1 then
+		spot = [[255, 220, 40, 255], red][lv - 2]
+		for k in [[-1, -3], [-1, 3], [-5, -2], [-5, 2]]
+			q = orient(16, 17, v, k[0], k[1])
+			circle q[0], q[1], 1, spot
+		end for
+	end if
 end function
 
-drawGremlin = function(dir, frame, c)
+drawGremlin = function(dir, frame, c, lv)
 	v = sprites.dirVectors[dir]
 	y = 18 + [0, -1, 1][frame]
 	ellipse 16, 28, 7, 2, shadow
 	tri [9, y - 2], [12, y - 6], [3, y - 12], c
 	tri [23, y - 2], [20, y - 6], [29, y - 12], c
+	// level: the insides of its ears (pink, green, red)
+	ear = [[240, 160, 190, 255], green, red][lv - 1]
+	tri [9, y - 4], [11, y - 6], [5, y - 10], ear
+	tri [23, y - 4], [21, y - 6], [27, y - 10], ear
 	circle 16, y, 8, c
 	if v[1] > -0.5 then
 		ex = 16 + v[0] * 3
@@ -371,7 +387,7 @@ drawGremlin = function(dir, frame, c)
 	circle 20, 52 - fy, 2, shade(c, 0.6)
 end function
 
-drawGingerbread = function(dir, frame, c)
+drawGingerbread = function(dir, frame, c, lv)
 	v = sprites.dirVectors[dir]
 	sw = [0, 3, -3][frame]
 	ellipse 16, 29, 7, 2, shadow
@@ -381,16 +397,22 @@ drawGingerbread = function(dir, frame, c)
 	circle 16, 17, 6, c
 	hx = 16 + v[0] * 2
 	circle hx, 9, 5, c
+	// level: the color of its frosting (white, green, red)
+	icing = [white, [90, 220, 90, 255], [240, 50, 60, 255]][lv - 1]
+	line 8, 14 - sw, 8, 16 - sw, 1, icing           // cuffs on wrists and ankles
+	line 24, 14 + sw, 24, 16 + sw, 1, icing
+	line 9 + sw, 26, 12 + sw, 26, 1, icing
+	line 20 - sw, 26, 23 - sw, 26, 1, icing
 	if v[1] > -0.5 then
 		pixel hx - 2 + v[0] * 2, 8, white
 		pixel hx + 2 + v[0] * 2, 8, white
-		line hx - 2 + v[0] * 2, 11, hx + 2 + v[0] * 2, 11, 1, white
+		line hx - 2 + v[0] * 2, 11, hx + 2 + v[0] * 2, 11, 1, icing
+		pixel 16, 15, icing
+		pixel 16, 19, icing
 	end if
-	pixel 16, 15, [255, 60, 60, 255]
-	pixel 16, 19, [60, 200, 60, 255]
 end function
 
-drawGrinch = function(dir, frame, c)
+drawGrinch = function(dir, frame, c, lv)
 	v = sprites.dirVectors[dir]
 	ellipse 16, 29, 12, 3, shadow
 	fy = [0, 1, -1][frame]
@@ -399,10 +421,12 @@ drawGrinch = function(dir, frame, c)
 	circle 16, 16, 12, c
 	if v[1] > -0.5 then
 		ex = 16 + v[0] * 4
-		circle ex - 4, 13, 3, [250, 230, 40, 255]
-		circle ex + 4, 13, 3, [250, 230, 40, 255]
-		pixel ex - 4, 13, [200, 0, 0, 255]
-		pixel ex + 4, 13, [200, 0, 0, 255]
+		// level: the color of its eyes (white, yellow, red)
+		eye = [white, [250, 230, 40, 255], [235, 30, 30, 255]][lv - 1]
+		circle ex - 4, 13, 3, eye
+		circle ex + 4, 13, 3, eye
+		pixel ex - 4, 13, black
+		pixel ex + 4, 13, black
 		line ex - 8, 8, ex - 2, 10, 2, shade(c, 0.4)
 		line ex + 8, 8, ex + 2, 10, 2, shade(c, 0.4)
 		line ex - 6, 20, ex + 6, 18, 2, shade(c, 0.4)
@@ -412,13 +436,15 @@ drawGrinch = function(dir, frame, c)
 	rect 8, 5, 16, 3, white
 end function
 
-drawNutcracker = function(dir, frame, c)
+drawNutcracker = function(dir, frame, c, lv)
 	v = sprites.dirVectors[dir]
 	st = [0, 2, -2][frame]
 	ellipse 16, 30, 8, 2, shadow
 	rect 11, 20, 4, 9 + st, [30, 30, 30, 255]
 	rect 17, 20, 4, 9 - st, [30, 30, 30, 255]
-	rect 9, 11, 14, 11, c
+	// level: the color of its coat (blue, green, red)
+	coat = [[40, 70, 190, 255], [30, 140, 60, 255], c][lv - 1]
+	rect 9, 11, 14, 11, coat
 	rect 9, 18, 14, 2, gold
 	hx = 16 + v[0] * 2
 	rect hx - 4, 6, 8, 6, skin
@@ -431,7 +457,7 @@ drawNutcracker = function(dir, frame, c)
 	rect hx - 5, 5, 10, 1, gold
 end function
 
-drawSnowGoon = function(dir, frame, c)
+drawSnowGoon = function(dir, frame, c, lv)
 	v = sprites.dirVectors[dir]
 	bob = [0, -1, 1][frame]
 	ellipse 16, 29, 10, 3, shadow
@@ -452,13 +478,15 @@ drawSnowGoon = function(dir, frame, c)
 		pixel 16, 21 + bob, black
 		pixel 16, 25 + bob, black
 	end if
-	// a battered top hat
-	rect 10, 6 + bob, 12, 2, [30, 30, 40, 255]
-	rect 12, 0 + bob, 8, 6, [30, 30, 40, 255]
-	rect 12, 4 + bob, 8, 1, [200, 30, 40, 255]
+	// a battered top hat; level: its color (black, green, red)
+	hat = [[30, 30, 40, 255], [30, 130, 50, 255], [200, 30, 40, 255]][lv - 1]
+	band = [[200, 30, 40, 255], [200, 30, 40, 255], [30, 130, 50, 255]][lv - 1]
+	rect 10, 6 + bob, 12, 2, hat
+	rect 12, 0 + bob, 8, 6, hat
+	rect 12, 4 + bob, 8, 1, band
 end function
 
-drawToySoldier = function(dir, frame, c)
+drawToySoldier = function(dir, frame, c, lv)
 	v = sprites.dirVectors[dir]
 	st = [0, 2, -2][frame]
 	ellipse 16, 30, 8, 2, shadow
@@ -486,10 +514,11 @@ drawToySoldier = function(dir, frame, c)
 	end if
 	rect hx - 4, -1, 8, 8, [25, 25, 30, 255]       // tall shako
 	rect hx - 4, 5, 8, 1, gold
-	circle hx, -1, 2, [220, 30, 40, 255]           // plume
+	// level: the color of its plume (white, green, red)
+	circle hx, -1, 2, [white, green, red][lv - 1]  // plume
 end function
 
-drawMutantGoon = function(dir, frame, c)
+drawMutantGoon = function(dir, frame, c, lv)
 	v = sprites.dirVectors[dir]
 	bob = [0, -1, 1][frame]
 	wave = [0, 2, -2][frame]
@@ -506,6 +535,15 @@ drawMutantGoon = function(dir, frame, c)
 	snowBall 16, 21 + bob, 8, 8, c            // bottom snowball
 	snowBall 10, 12 + bob, 5, 5, c            // two lumpy heads, no hats
 	snowBall 21, 12 + bob - frame % 2, 5, 5, c
+	// level: a scarf on each neck (none, green, red)
+	if lv > 1 then
+		scarf = [green, red][lv - 2]
+		rect 6, 16 + bob, 8, 2, scarf
+		rect 17, 16 + bob - frame % 2, 8, 2, scarf
+		tail = 1 - 2 * (v[1] > -0.5)               // ends hang on the far side
+		rect 10 + tail * 3, 17 + bob, 2, 4, shade(scarf, 0.8)
+		rect 21 + tail * 3, 17 + bob - frame % 2, 2, 4, shade(scarf, 0.8)
+	end if
 	pixel 13, 26 + bob, wart
 	pixel 19, 20 + bob, wart
 	pixel 21, 27 + bob, wart
@@ -527,7 +565,7 @@ drawMutantGoon = function(dir, frame, c)
 	end if
 end function
 
-drawBoomGoon = function(dir, frame, c)
+drawBoomGoon = function(dir, frame, c, lv)
 	v = sprites.dirVectors[dir]
 	bob = [0, -1, 1][frame]
 	orange = [255, 120, 20, 255]
@@ -537,16 +575,24 @@ drawBoomGoon = function(dir, frame, c)
 	line 1, 16 + bob, -2, 10 + bob - frame, 1, stick      // stubby arms
 	line 31, 16 + bob, 34, 10 + bob + frame - 2, 1, stick
 	snowBall 16, 18 + bob, 15, 14, c                      // one very fat snowball
-	ellipse 16, 13 + bob, 14, 9, orange                   // safety vest
-	rect 2, 10 + bob, 28, 2, reflect                      // reflective stripes
-	rect 2, 15 + bob, 28, 2, reflect
-	if v[1] > -0.5 then
-		rect 15, 8 + bob, 2, 15, c                        // vest opening, coal buttons
+	// level: its safety vest (none; plain yellow; orange with reflective stripes)
+	if lv > 1 then
+		vest = [[250, 215, 40, 255], orange][lv - 2]
+		ellipse 16, 13 + bob, 14, 9, vest
+		if lv == 3 then
+			rect 2, 10 + bob, 28, 2, reflect              // reflective stripes
+			rect 2, 15 + bob, 28, 2, reflect
+		end if
+		if v[1] > -0.5 then
+			rect 15, 8 + bob, 2, 15, c                    // vest opening
+		else if lv == 3 then
+			rect 14, 8 + bob, 4, 14, reflect              // back of the vest
+		end if
+	end if
+	if v[1] > -0.5 then                                   // coal buttons
 		pixel 16, 15 + bob, black
 		pixel 16, 20 + bob, black
 		pixel 16, 26 + bob, black
-	else
-		rect 14, 8 + bob, 4, 14, reflect                  // back of the vest
 	end if
 	snowBall 15, 4 + bob, 7, 6, c                         // smallish head
 	if v[1] > -0.5 then
@@ -560,7 +606,7 @@ drawBoomGoon = function(dir, frame, c)
 	if frame != 1 then pixel 18, -4 + bob, [255, 230, 80, 255] else pixel 19, -4 + bob, [255, 120, 40, 255]
 end function
 
-drawSpider = function(dir, frame, c)
+drawSpider = function(dir, frame, c, lv)
 	v = sprites.dirVectors[dir]
 	leg = shade(c, 0.55)
 	ellipse 16, 28, 10, 2, shadow
@@ -579,12 +625,11 @@ drawSpider = function(dir, frame, c)
 	end for
 	p = orient(16, 15, v, -4, 0)
 	circle p[0], p[1], 6, c                                  // abdomen
-	m = orient(16, 15, v, -5, 0)
-	circle m[0], m[1], 2, [200, 30, 40, 255]                 // a holly-berry marking
-	for sd in [-2, 2]
-		q = orient(16, 15, v, -3, sd)
-		pixel q[0], q[1], [50, 170, 70, 255]
-	end for
+	// level: a spot on its abdomen (none, green, red)
+	if lv > 1 then
+		m = orient(16, 15, v, -5, 0)
+		circle m[0], m[1], 2, [[60, 200, 80, 255], [235, 30, 40, 255]][lv - 2]
+	end if
 	h = orient(16, 15, v, 4, 0)
 	circle h[0], h[1], 4, shade(c, 1.3)                      // head
 	for sd in [-2, -1, 1, 2]
@@ -595,7 +640,7 @@ end function
 
 // Jack Frost: an icy imp who floats instead of walking, his robe trailing
 // off into a wisp, with spiky frost for hair and a sparkle of snow about him.
-drawJackFrost = function(dir, frame, c)
+drawJackFrost = function(dir, frame, c, lv)
 	v = sprites.dirVectors[dir]
 	bob = [0, -1, 1][frame]
 	ice = [235, 248, 255, 255]
@@ -645,16 +690,16 @@ enemyColor = {"bug":[70, 150, 70, 255], "gremlin":[150, 90, 180, 255],
   "gingerbread":[185, 115, 55, 255], "grinch":[120, 185, 50, 255], "nutcracker":[200, 25, 35, 255],
   "snowgoon":[222, 232, 248, 255], "toysoldier":[40, 80, 200, 255],
   "mutantgoon":[210, 240, 190, 255], "boomgoon":[222, 232, 248, 255],
-  "spider":[115, 85, 140, 255], "jackfrost":[120, 175, 235, 255]}
+  "spider":[115, 85, 140, 255], "jackfrost":[138, 201, 255, 255]}
 
 for name in sprites.ENEMY_NAMES
 	newSheet name
 	drawer = enemyDrawers[name]
 	for level in range(0, 2)
-		c = shade(enemyColor[name], levelShade[level])
+		c = enemyColor[name]
 		for dir in range(0, 7)
 			for frame in range(0, sprites.ENEMY_WALK_FRAMES - 1)
-				drawCell level * sprites.ENEMY_WALK_FRAMES + frame, dir, function; drawer dir, frame, c; end function
+				drawCell level * sprites.ENEMY_WALK_FRAMES + frame, dir, function; drawer dir, frame, c, level + 1; end function
 			end for
 		end for
 	end for

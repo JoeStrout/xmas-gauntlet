@@ -789,17 +789,30 @@ Enemy.attack = function(player)
 	player.takeDamage self.damage * (1 + (self.level - 1) * 0.5)
 end function
 
+// Points for a hit that takes a monster or generator from level `before`
+// down to its current level (0 if it died): `points` per level removed, so
+// it's worth the same however it's whittled down.
+awardLevelPoints = function(target, before, attacker)
+	after = 0
+	if not target.dead then after = target.level
+	if not attacker or before <= after then return 0
+	pts = target.points * (before - after)
+	attacker.score += pts
+	return pts
+end function
+
 Enemy.hit = function(damage, attacker)
 	damage = max(damage - self.armor, 0.5)
-	pointsLevel = self.level
+	before = self.level
 	self.hp -= damage
 	if self.hp > 0 then
+		awardLevelPoints self, before, attacker
 		audio.playAt "hitEnemy", self.x, 0.4
 		return
 	end if
 	self.dead = true
 	self.releaseCells
-	if attacker then attacker.score += self.points * pointsLevel
+	awardLevelPoints self, before, attacker
 	addPoof self.x, self.y
 	audio.playAt "enemyDie", self.x, 0.5
 end function
@@ -1349,17 +1362,19 @@ end function
 Generator.spawned = function(n); end function
 
 Generator.hit = function(damage, attacker)
-	pointsLevel = self.level
+	before = self.level
 	self.hp -= damage
 	if self.hp > 0 then
+		pts = awardLevelPoints(self, before, attacker)
+		if pts then addFloatText self.x, self.y - 10, str(pts), [255, 255, 120, 255]
 		audio.playAt "hitGenerator", self.x, 0.5
 		return
 	end if
 	self.dead = true
 	game.level.setTile self.col, self.rowInMap, "."
-	if attacker then attacker.score += self.points * pointsLevel
+	pts = awardLevelPoints(self, before, attacker)
 	addPoof self.x, self.y
-	addFloatText self.x, self.y - 10, str(self.points * pointsLevel), [255, 255, 120, 255]
+	if pts then addFloatText self.x, self.y - 10, str(pts), [255, 255, 120, 255]
 	audio.playAt "generatorDie", self.x
 end function
 
