@@ -332,7 +332,6 @@ end for
 // monster level, lv (1-3), shown by the color of one feature, with its own
 // three distinct colors per monster.
 
-levelShade = [1.15, 0.85, 0.6]   // (for generators)
 green = [40, 170, 60, 255]
 red = [215, 30, 40, 255]
 
@@ -708,137 +707,217 @@ for name in sprites.ENEMY_NAMES
 end for
 
 //----------------------------------------------------------------------
-// Generators (one row per type; columns are levels 1-3)
+// Generators (one row per type; columns are levels 1-3).  As in Gauntlet, a
+// generator's level shows in its size and detail: each drawer gets lv (1-3),
+// and most draw inside withScale, so lower levels are smaller piles.
 
-drawLevelPips = function(level)
-	for i in range(0, level)
-		circle 6 + i * 4, 29, 1, white
+// Draw with fn at scale k, shrinking toward the middle of the cell's bottom
+// edge (16, 30), so a smaller generator still sits on the floor.
+withScale = function(k, fn)
+	saved = [S, ox, oy]
+	globals.ox = ox + 16 * S * (1 - k)
+	globals.oy = oy + 30 * S * (1 - k)
+	globals.S = S * k
+	fn
+	globals.S = saved[0]
+	globals.ox = saved[1]
+	globals.oy = saved[2]
+end function
+
+genScale = [0.72, 0.86, 1]
+
+drawTrashPile = function(lv)
+	withScale genScale[lv - 1], function
+		ellipse 16, 22, 14, 7, [90, 85, 70, 255]
+		circle 10, 18, 6, [120, 115, 95, 255]
+		if lv >= 2 then circle 22, 19, 5, [105, 100, 85, 255]
+		if lv == 3 then
+			circle 16, 13, 6, [135, 130, 110, 255]
+			rect 18, 6, 5, 8, [200, 60, 60, 255]        // a juice box on top
+			line 25, 22, 29, 17, 2, [70, 120, 80, 255]  // a bottle
+		else if lv == 2 then
+			rect 18, 11, 5, 7, [200, 60, 60, 255]
+		end if
+		rect 6, 10, 6, 4, [220, 220, 200, 255]          // crumpled paper
+	end function
+	for p in [[5, 4], [26, 6], [13, 2]][:lv]              // flies: one per level
+		pixel p[0], p[1], black
 	end for
 end function
 
-drawTrashPile = function(f)
-	ellipse 16, 22, 14, 7, shade([90, 85, 70, 255], f)
-	circle 10, 18, 6, shade([120, 115, 95, 255], f)
-	circle 22, 19, 5, shade([105, 100, 85, 255], f)
-	circle 16, 13, 6, shade([135, 130, 110, 255], f)
-	rect 18, 6, 5, 8, [200, 60, 60, 255]
-	rect 6, 10, 6, 4, [220, 220, 200, 255]
-	pixel 5, 4, black
-	pixel 26, 6, black
-	pixel 13, 2, black
+drawGingerbreadHouse = function(lv)
+	withScale genScale[lv - 1], function
+		if lv == 3 then rect 21, 2, 5, 9, [140, 80, 35, 255]   // chimney
+		rect 4, 12, 24, 17, [170, 100, 45, 255]
+		tri [1, 13], [31, 13], [16, 1], white                  // icing roof
+		rect 13, 20, 6, 9, [100, 55, 20, 255]                  // door
+		if lv >= 2 then                                        // gumdrops
+			circle 8, 17, 2, [255, 60, 60, 255]
+			circle 24, 17, 2, [60, 200, 60, 255]
+		end if
+		if lv == 3 then
+			circle 16, 8, 2, [255, 60, 60, 255]
+			for x in [6, 10, 22, 26]                           // icing trim
+				pixel x, 23, white
+			end for
+			line 6, 28, 6, 23, 1, [240, 240, 240, 255]         // a candy cane
+			pixel 6, 25, [230, 40, 50, 255]
+			pixel 6, 27, [230, 40, 50, 255]
+			pixel 7, 23, [230, 40, 50, 255]
+		end if
+	end function
 end function
 
-drawGingerbreadHouse = function(f)
-	rect 4, 12, 24, 17, shade([170, 100, 45, 255], f)
-	tri [1, 13], [31, 13], [16, 1], white
-	rect 13, 20, 6, 9, shade([100, 55, 20, 255], f)
-	circle 8, 17, 2, [255, 60, 60, 255]
-	circle 24, 17, 2, [60, 200, 60, 255]
-	circle 16, 8, 2, [255, 60, 60, 255]
+drawGrinchCave = function(lv)
+	withScale genScale[lv - 1], function
+		ellipse 16, 18, 15, 12, [95, 95, 105, 255]
+		if lv >= 2 then ellipse 16, 8, 10, 4, white            // snow on top
+		if lv == 3 then
+			ellipse 5, 20, 4, 8, [80, 80, 90, 255]             // boulders
+			ellipse 28, 22, 4, 6, [110, 110, 120, 255]
+		end if
+		ellipse 16, 22, 7, 7, [15, 15, 20, 255]                // the cave mouth
+		if lv == 3 then
+			for x in [11, 15, 19]                              // icicles
+				tri [x, 15], [x + 3, 15], [x + 1.5, 19], [210, 235, 255, 255]
+			end for
+		end if
+		pixel 14, 21, [250, 230, 40, 255]                      // eyes in the dark
+		pixel 18, 21, [250, 230, 40, 255]
+	end function
 end function
 
-drawGrinchCave = function(f)
-	ellipse 16, 18, 15, 12, shade([95, 95, 105, 255], f)
-	ellipse 16, 8, 10, 4, white
-	ellipse 16, 22, 7, 7, [15, 15, 20, 255]
-	pixel 14, 21, [250, 230, 40, 255]
-	pixel 18, 21, [250, 230, 40, 255]
+drawToyChest = function(lv)
+	withScale genScale[lv - 1], function
+		if lv == 3 then
+			line 6, 6, 8, 0, 2, [200, 25, 35, 255]             // a nutcracker hat poking out
+			circle 24, 5, 3, [60, 110, 230, 255]               // a ball
+		end if
+		rect 2, 12, 28, 17, [120, 70, 35, 255]
+		rect 1, 6, 30, 7, [150, 90, 45, 255]
+		if lv >= 2 then
+			rect 1, 12, 30, 2, gold
+			rect 3, 18, 2, 11, gold                            // corner straps
+			rect 27, 18, 2, 11, gold
+		end if
+		rect 13, 11, 6, 6, gold                                // latch
+	end function
 end function
 
-drawToyChest = function(f)
-	rect 2, 12, 28, 17, shade([120, 70, 35, 255], f)
-	rect 1, 6, 30, 7, shade([150, 90, 45, 255], f)
-	rect 1, 12, 30, 2, gold
-	rect 13, 11, 6, 6, gold
-	line 6, 6, 8, 0, 2, [200, 25, 35, 255]   // a nutcracker hat poking out
+// A snow pile: lumps of snow, more of them at higher levels; c tints them
+snowLumps = function(lv, c)
+	ellipse 16, 22, 15, 8, shade(c, 0.85)
+	snowBall 10, 18, 7, 6, c
+	if lv >= 2 then snowBall 22, 19, 6, 5, c
+	if lv == 3 then snowBall 15, 11, 6, 6, c
 end function
 
-drawSnowPile = function(f)
-	ellipse 16, 22, 15, 8, shade([200, 215, 235, 255], f)
-	circle 10, 17, 7, shade([225, 235, 250, 255], f)
-	circle 21, 18, 6, shade([215, 228, 245, 255], f)
-	circle 15, 11, 6, shade([240, 245, 255, 255], f)
-	line 20, 4, 23, 12, 1, [110, 70, 35, 255]      // a stick arm poking out
-	pixel 12, 10, black                            // and a lump of coal
+drawSnowPile = function(lv)
+	withScale genScale[lv - 1], function
+		if lv == 3 then line 20, 4, 23, 12, 1, [110, 70, 35, 255]   // a stick arm poking out
+		snowLumps lv, [225, 235, 250, 255]
+		pixel 9, 16, black                                          // a lump of coal
+		if lv == 3 then pixel 13, 10, black
+	end function
 end function
 
-drawToyFort = function(f)
-	wall = shade([175, 150, 110, 255], f)
-	rect 3, 12, 26, 17, wall
-	for x in [3, 10, 17, 24]
-		rect x, 8, 5, 5, wall                      // battlements
-	end for
-	rect 13, 19, 6, 10, [40, 30, 25, 255]          // gate
-	line 16, 1, 16, 9, 1, [90, 60, 30, 255]        // flagpole
-	tri [16, 1], [16, 5], [23, 3], [40, 80, 200, 255]
+drawToyFort = function(lv)
+	wall = [175, 150, 110, 255]
+	dark = shade(wall, 0.8)
+	withScale genScale[lv - 1], function
+		line 16, 1, 16, 9, 1, [90, 60, 30, 255]                // flagpole
+		tri [16, 1], [16, 5], [23, 3], [40, 80, 200, 255]
+		rect 3, 12, 26, 17, wall
+		if lv >= 2 then
+			for x in [3, 10, 17, 24]
+				rect x, 8, 5, 5, wall                          // battlements
+			end for
+		end if
+		if lv == 3 then
+			for x in [0, 26]                                   // corner towers
+				rect x, 5, 6, 24, dark
+				rect x, 2, 2, 3, dark
+				rect x + 4, 2, 2, 3, dark
+				rect x + 2, 10, 2, 3, [40, 30, 25, 255]        // arrow slits
+			end for
+		end if
+		rect 13, 19, 6, 10, [40, 30, 25, 255]                  // gate
+	end function
 end function
 
-drawMutantSnowPile = function(f)
-	ellipse 16, 22, 15, 8, shade([180, 215, 175, 255], f)
-	circle 10, 17, 7, shade([205, 235, 195, 255], f)
-	circle 21, 18, 6, shade([195, 228, 185, 255], f)
-	circle 15, 11, 6, shade([220, 245, 210, 255], f)
+drawMutantSnowPile = function(lv)
 	stick = [110, 70, 35, 255]
-	line 20, 4, 23, 12, 1, stick                   // stick arms poking out
-	line 4, 8, 8, 14, 1, stick
-	line 27, 9, 25, 15, 1, stick
-	pixel 12, 10, black                            // and too many lumps of coal
-	pixel 17, 10, black
-	pixel 8, 16, black
-	pixel 23, 17, black
+	withScale genScale[lv - 1], function
+		arms = [[20, 4, 23, 12], [4, 8, 8, 14], [27, 9, 25, 15]]
+		for a in arms[:lv]                                     // stick arms poking out
+			line a[0], a[1], a[2], a[3], 1, stick
+		end for
+		snowLumps lv, [205, 235, 195, 255]
+		for p in [[9, 16], [12, 19], [21, 17], [24, 20], [13, 10], [17, 10]][:lv * 2]
+			pixel p[0], p[1], black                            // too many lumps of coal
+		end for
+	end function
 end function
 
-drawHazardSnowPile = function(f)
-	ellipse 16, 22, 15, 8, shade([200, 215, 235, 255], f)
-	circle 10, 18, 7, shade([225, 235, 250, 255], f)
-	circle 22, 19, 6, shade([215, 228, 245, 255], f)
+drawHazardSnowPile = function(lv)
 	orange = [255, 120, 20, 255]
-	tri [10, 15], [22, 15], [16, 1], orange        // a traffic cone on top
-	rect 12, 7, 8, 2, white
-	rect 8, 14, 16, 3, orange
-	for x in [3, 9, 15, 21]                         // hazard stripes along the base
-		tri [x, 29], [x + 3, 29], [x + 6, 25], [250, 210, 30, 255]
-	end for
+	withScale genScale[lv - 1], function
+		ellipse 16, 22, 15, 8, [190, 205, 225, 255]
+		snowBall 10, 18, 7, 6, [225, 235, 250, 255]
+		snowBall 22, 19, 6, 5, [225, 235, 250, 255]
+		tri [10, 15], [22, 15], [16, 1], orange                // a traffic cone on top
+		if lv >= 2 then rect 12, 7, 8, 2, white                // with a reflective band
+		rect 8, 14, 16, 3, orange
+		if lv == 3 then
+			for x in [3, 9, 15, 21]                            // hazard stripes along the base
+				tri [x, 29], [x + 3, 29], [x + 6, 25], [250, 210, 30, 255]
+			end for
+		end if
+	end function
 end function
 
-drawSpiderNest = function(f)
+drawSpiderNest = function(lv)
 	strand = [220, 220, 230, 150]
-	line 1, 2, 16, 14, 1, strand                   // strands anchoring it
-	line 31, 3, 16, 14, 1, strand
-	line 2, 30, 16, 20, 1, strand
-	line 30, 29, 16, 20, 1, strand
-	silk = shade([235, 230, 215, 255], f)
-	ellipse 16, 15, 9, 13, silk                    // the cocoon
-	for y in [6, 11, 16, 21]
-		line 8, y, 24, y + 3, 1, shade(silk, 0.8)  // wrapped silk
-	end for
-	egg = shade([250, 240, 195, 255], f)
-	for e in [[8, 24], [13, 27], [19, 27], [24, 23], [16, 3]]
-		circle e[0], e[1], 3, egg                  // eggs bulging out
-		pixel e[0] - 1, e[1] - 1, white
-	end for
+	withScale genScale[lv - 1], function
+		strands = [[1, 2, 16, 14], [31, 3, 16, 14], [2, 30, 16, 20], [30, 29, 16, 20]]
+		for s in strands[:lv + 1]                              // strands anchoring it
+			line s[0], s[1], s[2], s[3], 1, strand
+		end for
+		silk = [235, 230, 215, 255]
+		ellipse 16, 15, 9, 13, silk                            // the cocoon
+		for y in [6, 11, 16, 21]
+			line 8, y, 24, y + 3, 1, shade(silk, 0.8)          // wrapped silk
+		end for
+		for e in [[16, 3], [8, 24], [24, 23], [13, 27], [19, 27]][:lv * 2 - 1]
+			circle e[0], e[1], 3, [250, 240, 195, 255]         // eggs bulging out
+			pixel e[0] - 1, e[1] - 1, white
+		end for
+	end function
 end function
 
-drawTangledLights = function(f)
-	wire = shade([60, 160, 75, 255], f)
+// Not scaled: the game lights its bulbs at fixed spots (sprites.LIGHT_BULBS),
+// 2 per level, so a higher level has more bulbs and a bigger tangle.
+drawTangledLights = function(lv)
+	wire = [60, 160, 75, 255]
 	// a wall outlet in the corner, with the plug in it
-	rect 22, 22, 9, 9, shade([225, 220, 205, 255], f)
+	rect 22, 22, 9, 9, [225, 220, 205, 255]
 	rect 25, 24, 1, 2, black
 	rect 28, 24, 1, 2, black
-	rect 24, 27, 5, 4, shade([60, 60, 60, 255], f)
+	rect 24, 27, 5, 4, [60, 60, 60, 255]
 	line 26, 27, 20, 22, 2, wire
 	// a knot of wire, loops on loops
-	for loop in [[14, 14, 9], [12, 18, 7], [18, 12, 6], [16, 19, 8], [10, 12, 5]]
+	loops = [[14, 14, 9], [12, 18, 7], [18, 12, 6], [16, 19, 8], [10, 12, 5]]
+	for loop in loops[:[2, 4, 5][lv - 1]]
 		ring loop[0], loop[1], loop[2], wire
 		ring loop[0], loop[1], loop[2] - 0.8, shade(wire, 0.75)
 	end for
-	line 4, 25, 13, 21, 1, wire
-	line 3, 6, 9, 11, 1, wire
+	if lv >= 2 then line 4, 25, 13, 21, 1, wire
+	if lv == 3 then line 3, 6, 9, 11, 1, wire
 	// unlit bulbs (the game lights them up)
-	for b in sprites.LIGHT_BULBS
+	for b in sprites.LIGHT_BULBS[:lv * 2]
 		c = b[2]
-		circle b[0], b[1], 2, shade([c[0] * 0.45, c[1] * 0.45, c[2] * 0.45, 255], f)
-		pixel b[0], b[1] - 2, shade([140, 140, 120, 255], f)
+		circle b[0], b[1], 2, [c[0] * 0.45, c[1] * 0.45, c[2] * 0.45, 255]
+		pixel b[0], b[1] - 2, [140, 140, 120, 255]
 	end for
 	// sparks at the plug
 	pixel 21, 20, [255, 240, 120, 255]
@@ -856,8 +935,7 @@ for row in range(0, sprites.GENERATOR_NAMES.len - 1)
 	drawer = genDrawers[sprites.GENERATOR_NAMES[row]]
 	for level in range(0, 2)
 		setCell level, row
-		drawer levelShade[level]
-		drawLevelPips level
+		drawer level + 1
 	end for
 end for
 saveSheet "generators"
