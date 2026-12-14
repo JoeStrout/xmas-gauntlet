@@ -21,6 +21,7 @@ import "fonts"
 import "dateTime"
 import "ending"
 import "joining"
+import "howto"
 
 ASSETS = env.MS_SCRIPT_DIR
 
@@ -55,8 +56,9 @@ if not globals.hasIndex("DIFFICULTY_LOG_FILE") then DIFFICULTY_LOG_FILE = file.c
 // Game state
 //======================================================================
 game = {}
-game.state = "title"     // "title", "playing", "ending", or "gameover"
+game.state = "title"     // "title", "howto", "playing", "ending", or "gameover"
 game.stateTime = 0       // seconds in the current state
+game.idleTime = 0        // seconds the title screen has gone with nobody joining
 game.paused = false      // (Tab pauses and unpauses a game in progress)
 game.lives = 0
 game.levelNum = 0
@@ -276,6 +278,7 @@ game.setState = function(s)
 	self.state = s
 	self.stateTime = 0
 	if s == "title" then joining.reset
+	self.idleTime = 0
 end function
 
 game.startGame = function
@@ -543,7 +546,18 @@ game.update = function(dt)
 	audio.update dt
 	updateSnow dt
 	if self.state == "title" then
-		if joining.updateTitle(dt) then self.startGame
+		if joining.updateTitle(dt) then
+			self.startGame
+		else if joining.cursors or joining.claimedHeroes then
+			self.idleTime = 0
+		else
+			self.idleTime += dt
+			if self.idleTime >= config.HOWTO_IDLE_TIME then self.setState "howto"
+		end if
+	else if self.state == "howto" then
+		input.update
+		if self.stateTime >= config.HOWTO_SHOW_TIME or input.anyButtonPressed or
+		  raylib.IsKeyPressed(raylib.KEY_ESCAPE) then self.setState "title"
 	else if self.state == "playing" then
 		self.updatePlaying dt
 		if raylib.IsKeyPressed(raylib.KEY_ESCAPE) then self.endGame
@@ -705,6 +719,12 @@ drawTitle = function
 	end if
 end function
 
+drawHowTo = function
+	raylib.DrawRectangleGradientV 0, 0, config.SCREEN_W, config.SCREEN_H, [10, 15, 40, 255], [30, 50, 90, 255]
+	drawSnow 120
+	howto.draw
+end function
+
 drawGameOver = function
 	drawWorld
 	raylib.DrawRectangle 0, 0, config.VIEW_W, config.VIEW_H, [0, 0, 0, 160]
@@ -727,6 +747,8 @@ render = function
 	raylib.BeginBlendMode raylib.BLEND_CUSTOM_SEPARATE
 	if game.state == "title" then
 		drawTitle
+	else if game.state == "howto" then
+		drawHowTo
 	else if game.state == "playing" then
 		drawWorld
 		hud.draw
@@ -764,8 +786,8 @@ canvas = null
 saveScreenshot = function
 	dir = file.child(env.HOME, "DailyPurge")
 	if not file.exists(dir) then file.makedir dir
-	if game.state == "title" then
-		what = "title"
+	if game.state == "title" or game.state == "howto" then
+		what = game.state
 	else
 		what = "level" + ("0" + game.levelNum)[-2:]
 		if game.state != "playing" then what += "_" + game.state
@@ -807,6 +829,7 @@ runGame = function
 		if globals.hasIndex("testDriver") then
 			if testDriver(frame) then break
 		end if
+		onTitle = game.state == "title"   // (Esc that leaves How to Play shouldn't also quit)
 		game.update dt
 		if game.state == "ending" then
 			// (the ending runs its own loop; the headless test skips it)
@@ -817,7 +840,7 @@ runGame = function
 		if raylib.IsKeyPressed(raylib.KEY_F8) then saveScreenshot
 		frame += 1
 		if raylib.WindowShouldClose then break
-		if game.state == "title" and raylib.IsKeyPressed(raylib.KEY_ESCAPE) then break
+		if onTitle and game.state == "title" and raylib.IsKeyPressed(raylib.KEY_ESCAPE) then break
 		alt = raylib.IsKeyDown(raylib.KEY_LEFT_ALT) or raylib.IsKeyDown(raylib.KEY_RIGHT_ALT)
 		if raylib.IsKeyPressed(raylib.KEY_F11) or (alt and raylib.IsKeyPressed(raylib.KEY_ENTER)) then
 			toggleFullscreen

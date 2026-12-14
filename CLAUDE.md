@@ -31,6 +31,7 @@ its API is in `../raylib-miniscript/API_DOC.md`.
 - `sprites.ms`: sprite sheet layouts (shared with the art tool) and drawing
 - `input.ms`: per-hero controls (the gamepad bound to that hero, plus optional keyboard), per-gamepad controls, and gamepad mappings for pads GLFW doesn't know
 - `joining.ms`: players claiming heroes with any gamepad (title-screen cursors and start countdown, mid-game joining)
+- `howto.ms`: the How to Play screen (controls, monster and pickup tables), shown after the title screen sits idle (`config.HOWTO_IDLE_TIME`)
 - `audio.ms`: sound effects, voice lines with captions, music
 - `bgm.ms`: background music synthesized live from MIDI files (`bgm.play name`, then `bgm.update` every frame); runs on its own as a jukebox
 - `dungeon.ms`: level file parsing, tile queries, tile drawing (each level's `;theme:` picks its tile sheet)

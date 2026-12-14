@@ -21,6 +21,9 @@ BODY_HALF = 12                  // half-size of a character's collision box
 KEYBOARD_CONTROLS = true        // also allow keyboard control (for testing)
 START_COUNTDOWN = 10            // seconds the title screen waits for more players,
                                 // once everyone choosing a hero has claimed one
+HOWTO_IDLE_TIME = 20            // seconds of nobody joining on the title screen
+                                // before it shows How to Play (see howto.ms)
+HOWTO_SHOW_TIME = 10            // seconds How to Play stays up (any button ends it)
 
 START_LIVES = 12        // shared pool of lives, regardless of player count
 START_HEALTH = 700      // health on joining or continuing

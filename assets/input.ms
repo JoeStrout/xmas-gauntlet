@@ -221,3 +221,18 @@ anyFirePressed = function
 	end for
 	return false
 end function
+
+// Any button pressed on any gamepad, or fire or magic on any hero's keys
+// (to leave the How to Play screen).
+anyButtonPressed = function
+	for c in padControls
+		if not c.padReady then continue
+		for b in range(1, raylib.GAMEPAD_BUTTON_RIGHT_THUMB)
+			if raylib.IsGamepadButtonPressed(c.gamepad, b) then return true
+		end for
+	end for
+	for c in heroControls
+		if c.keyFirePressed or c.keyMagicPressed then return true
+	end for
+	return false
+end function
