@@ -435,7 +435,9 @@ end function
 // them and ignores everyone else.  A hero becomes It by touching a lump of
 // coal (see Coal), and passes It on by touching a teammate.  The one who
 // just passed it can't be tagged straight back: they have to get clear of
-// the new It first.  (game.itPlayer, game.itFrom; see main.ms.)
+// the new It first.  And a new It can't pass it on at all for the first
+// config.IT_HOLD_TIME seconds.  (game.itPlayer, game.itFrom, game.itSince;
+// see main.ms.)
 Player.isIt = function
 	return refEquals(game.itPlayer, self)
 end function
@@ -451,7 +453,7 @@ Player.checkTag = function
 			if not touching then game.itFrom = null
 			continue
 		end if
-		if touching then
+		if touching and game.levelTime - game.itSince >= config.IT_HOLD_TIME then
 			game.makeIt q, self
 			return
 		end if

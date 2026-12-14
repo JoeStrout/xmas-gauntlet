@@ -76,6 +76,7 @@ game.bannerTime = 0
 game.levelTime = 0     // seconds spent on the current level
 game.itPlayer = null   // the hero who is "It" (every monster goes after them), or null
 game.itFrom = null     // who just passed It on (can't be tagged back until clear of It)
+game.itSince = 0       // game.levelTime when the current It became It
 game.highScores = []
 game.finalScores = []  // for the ending: {name, score, color} per hero
 game.heroScores = {}   // heroIndex -> score of that hero's last run this game (once it has left play)
@@ -258,7 +259,8 @@ end function
 game.makeIt = function(p, from=null)
 	self.itPlayer = p
 	self.itFrom = from
-	audio.playAt "tagged", p.x
+	self.itSince = self.levelTime
+	audio.playAt "tagged", p.x, 0.5
 	audio.say "nowIt", p.hero.name
 end function
 

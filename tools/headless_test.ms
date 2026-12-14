@@ -1257,7 +1257,11 @@ itTest = function(g)
 		fail 6499, "no room beside " + a.hero.name + " to test passing It"
 	else
 		a.checkTag
+		if not a.isIt then fail 6499, "a new It passed it on within IT_HOLD_TIME"
+		g.itSince -= config.IT_HOLD_TIME
+		a.checkTag
 		if not b.isIt then fail 6499, "touching a teammate didn't pass It"
+		g.itSince -= config.IT_HOLD_TIME
 		b.checkTag
 		if not b.isIt then fail 6499, "It was tagged straight back"
 		awayFromA
@@ -1265,6 +1269,7 @@ itTest = function(g)
 		if g.itFrom != null then fail 6499, "getting clear didn't allow a tag-back"
 		b.releaseCells
 		besideA
+		g.itSince -= config.IT_HOLD_TIME
 		b.checkTag
 		if not a.isIt then fail 6499, "It couldn't be passed back after getting clear"
 	end if
@@ -1274,7 +1279,7 @@ itTest = function(g)
 	a.die
 	g.lives = saveLives
 	if g.itPlayer != null then fail 6499, "It outlived the hero's death"
-	print "  It test: checked tagging, chasing, passing, no tag-back, and death"
+	print "  It test: checked tagging, chasing, hold time, passing, no tag-back, and death"
 	// coal drifts, and never into a wall
 	coal3 = (new actors.Coal).init(b.x, b.y)
 	x0 = coal3.x

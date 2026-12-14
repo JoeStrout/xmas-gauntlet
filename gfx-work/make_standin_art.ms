@@ -91,6 +91,39 @@ ellipse = function(x, y, rx, ry, c)
 	end for
 end function
 
+// A shaded snowball: an ellipse of color c, lit from the upper left, with
+// bluer shadow toward the lower right and a white highlight near the top left.
+snowBall = function(x, y, rx, ry, c)
+	cx = ox + x * S
+	cy = oy + y * S
+	rx *= S
+	ry *= S
+	mid = [round(c[0] * 0.88), round(c[1] * 0.91), round(c[2] * 0.97), c[3]]
+	dark = [round(c[0] * 0.72), round(c[1] * 0.79), round(c[2] * 0.92), c[3]]
+	hilite = [255, 255, 255, c[3]]
+	for py in range(floor(cy - ry), ceil(cy + ry))
+		dy = (py + 0.5 - cy) / ry
+		for px in range(floor(cx - rx), ceil(cx + rx))
+			dx = (px + 0.5 - cx) / rx
+			if dx * dx + dy * dy > 1 then continue
+			// distance from the lit spot, up and left of center
+			lx = dx + 0.35
+			ly = dy + 0.35
+			d = lx * lx + ly * ly
+			col = c
+			if d > 1.35 then
+				col = dark
+			else if d > 0.95 then
+				col = mid
+			end if
+			hx = dx + 0.4
+			hy = dy + 0.45
+			if hx * hx + hy * hy < 0.05 then col = hilite
+			raylib.ImageDrawPixel img, px, py, col
+		end for
+	end for
+end function
+
 line = function(x1, y1, x2, y2, thick, c)
 	thick *= S
 	if thick <= 1 then
@@ -402,12 +435,12 @@ drawSnowGoon = function(dir, frame, c)
 	v = sprites.dirVectors[dir]
 	bob = [0, -1, 1][frame]
 	ellipse 16, 29, 10, 3, shadow
-	circle 16, 23 + bob, 8, c          // bottom snowball
-	circle 16, 13 + bob, 6, c          // head
+	snowBall 16, 23 + bob, 8, 8, c     // bottom snowball
+	snowBall 16, 13 + bob, 6, 6, c     // head
 	// stick arms; the throwing arm holds up a snowball
 	line 9, 21 + bob, 3, 15 + bob, 1, [110, 70, 35, 255]
 	line 23, 21 + bob, 28, 13 + bob - frame, 1, [110, 70, 35, 255]
-	circle 28, 12 + bob - frame, 2, white
+	snowBall 28, 12 + bob - frame, 2.5, 2.5, c
 	if v[1] > -0.5 then
 		ex = 16 + v[0] * 2
 		// angry eyebrows, coal eyes, carrot nose
@@ -470,9 +503,9 @@ drawMutantGoon = function(dir, frame, c)
 	line m(8), 19 + bob, m(1), 12 + bob + wave, 1, stick
 	line m(8), 25 + bob, m(1), 28 + bob - wave, 1, stick
 	line m(24), 21 + bob, m(31), 15 + bob - wave, 1, stick
-	circle 16, 21 + bob, 8, c                 // bottom snowball
-	circle 10, 12 + bob, 5, c                 // two lumpy heads, no hats
-	circle 21, 12 + bob - frame % 2, 5, c
+	snowBall 16, 21 + bob, 8, 8, c            // bottom snowball
+	snowBall 10, 12 + bob, 5, 5, c            // two lumpy heads, no hats
+	snowBall 21, 12 + bob - frame % 2, 5, 5, c
 	pixel 13, 26 + bob, wart
 	pixel 19, 20 + bob, wart
 	pixel 21, 27 + bob, wart
@@ -503,10 +536,10 @@ drawBoomGoon = function(dir, frame, c)
 	ellipse 16, 28, 17, 2, shadow
 	line 1, 16 + bob, -2, 10 + bob - frame, 1, stick      // stubby arms
 	line 31, 16 + bob, 34, 10 + bob + frame - 2, 1, stick
-	ellipse 16, 18 + bob, 17, 12, c                       // one very fat snowball
-	ellipse 16, 15 + bob, 14, 7, orange                   // safety vest
-	rect 4, 12 + bob, 24, 2, reflect                      // reflective stripes
-	rect 4, 17 + bob, 24, 2, reflect
+	snowBall 16, 18 + bob, 15, 14, c                      // one very fat snowball
+	ellipse 16, 13 + bob, 14, 9, orange                   // safety vest
+	rect 2, 10 + bob, 28, 2, reflect                      // reflective stripes
+	rect 2, 15 + bob, 28, 2, reflect
 	if v[1] > -0.5 then
 		rect 15, 8 + bob, 2, 15, c                        // vest opening, coal buttons
 		pixel 16, 15 + bob, black
@@ -515,7 +548,7 @@ drawBoomGoon = function(dir, frame, c)
 	else
 		rect 14, 8 + bob, 4, 14, reflect                  // back of the vest
 	end if
-	circle 16, 4 + bob, 5, c                              // small head
+	snowBall 15, 4 + bob, 7, 6, c                         // smallish head
 	if v[1] > -0.5 then
 		ex = 16 + v[0] * 2
 		pixel ex - 2, 3 + bob, black
@@ -610,8 +643,8 @@ enemyDrawers = {"bug":@drawBug, "gremlin":@drawGremlin, "gingerbread":@drawGinge
   "spider":@drawSpider, "jackfrost":@drawJackFrost}
 enemyColor = {"bug":[70, 150, 70, 255], "gremlin":[150, 90, 180, 255],
   "gingerbread":[185, 115, 55, 255], "grinch":[120, 185, 50, 255], "nutcracker":[200, 25, 35, 255],
-  "snowgoon":[245, 250, 255, 255], "toysoldier":[40, 80, 200, 255],
-  "mutantgoon":[210, 240, 190, 255], "boomgoon":[245, 250, 255, 255],
+  "snowgoon":[222, 232, 248, 255], "toysoldier":[40, 80, 200, 255],
+  "mutantgoon":[210, 240, 190, 255], "boomgoon":[222, 232, 248, 255],
   "spider":[115, 85, 140, 255], "jackfrost":[120, 175, 235, 255]}
 
 for name in sprites.ENEMY_NAMES

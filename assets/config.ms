@@ -74,6 +74,7 @@ FROST_POINTS = [1000, 2000, 1000, 4000, 2000, 6000, 8000]  // for each one kille
 COAL_SPEED = 20           // world units per second it drifts
 COAL_TURN_MIN = 1.5       // it wanders off in a new direction every this-many...
 COAL_TURN_MAX = 4.0       // ...to this-many seconds (or when it meets a wall)
+IT_HOLD_TIME = 2          // seconds a new It must keep it before they can tag anyone
 
 // Mistletoe (V in a level map): it hangs from its tile, and two heroes who
 // meet face to face in the spot under it (the tile below) kiss, for one
